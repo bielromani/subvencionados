@@ -247,7 +247,15 @@ export interface Campana {
   ca: CartaCampana;
 }
 
-/** El tope del día: empieza en 20 y sube 10 por semana hasta el límite elegido. */
+/**
+ * Tope de los envíos a mano («Enviar ahora», uno a uno y revisados): el máximo diario que elige el usuario, sin la
+ * subida gradual (esa es para el envío automático). Cuentan junto con los automáticos del mismo día.
+ */
+export function cupoManual(a: AjustesCrm): number {
+  return a.limiteDiario ?? 30;
+}
+
+/** El tope del envío automático: empieza en 20 y sube 10 por semana hasta el límite elegido. */
 export function cupoDiario(a: AjustesCrm, hoy = new Date()): number {
   const max = a.limiteDiario ?? 30;
   if (!a.automaticoDesde) return Math.min(max, 20);

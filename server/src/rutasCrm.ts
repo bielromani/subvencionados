@@ -17,7 +17,7 @@ import { type DatosDossier, dossierDeAnexo, dossierDeCorreo, dossierDeLinea, dos
 import { FICHAS_NUEVAS_ARSVIA, FIRMA_ARSVIA, FIRMA_ARSVIA_CA, FIRMAS_ANTERIORES_ARSVIA, FUERA_DE_CARTAS_ARSVIA, PLANTILLAS_ARSVIA, TEXTOS_ANTERIORES_ARSVIA, TEXTOS_PRODUCCIONES_ARSVIA } from './crm/cartasArsvia.js';
 import type { OportunidadGestion } from './gestionFestivales.js';
 import { certezaAyuda, encajeAyuda, encajeEntidad, encajeLicitacion } from './crm/encaje.js';
-import { type AjustesCrm, AJUSTES_POR_DEFECTO, type Anexo, type Campana, cupoDiario, DOSSIER_VACIO, type Entidad, type Espectaculo, type FichaDossier, type TipoHistorial, TIPOS_ESPECTACULO } from './crm/tipos.js';
+import { type AjustesCrm, AJUSTES_POR_DEFECTO, type Anexo, type Campana, cupoDiario, cupoManual, DOSSIER_VACIO, type Entidad, type Espectaculo, type FichaDossier, type TipoHistorial, TIPOS_ESPECTACULO } from './crm/tipos.js';
 import type { Programador } from './directorio.js';
 import type { Enviar } from './email.js';
 import { usuarioDeSesion } from './rutasCuenta.js';
@@ -615,10 +615,13 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
       if (m.estado === 'enviado') return { enviado: true };
       if (m.sec_estado !== 'activa') throw new ErrorCrm('El seguimiento de este sitio está parado: no se envía', 409);
       if (m.no_contactar) throw new ErrorCrm('Este sitio está marcado como «no contactar»', 409);
-      const cupo = cupoDiario(a);
+      const cupo = cupoManual(a);
       const hoy = await c.enviadosDesde(u.id, inicioDiaMadrid());
       if (hoy >= cupo)
-        throw new ErrorCrm(`Hoy ya han salido ${hoy} correos y el tope de hoy es ${cupo} (sube 10 cada semana hasta tu límite diario). Mañana podrás enviar más.`, 409);
+        throw new ErrorCrm(
+          `Hoy ya han salido ${hoy} correos y tu máximo diario es ${cupo}. Mañana podrás enviar más, o sube el máximo en «Cartas y firma → Remitente y firma → Máximo de correos al día».`,
+          409,
+        );
       const ok = await enviarMensaje(c, enviar, u.id, m, a, { completo: true, rutaFuentes: ctx.rutaFuentes });
       if (!ok) throw new ErrorCrm('El servicio de correo no ha aceptado el envío. Vuelve a intentarlo en unos minutos.', 502);
       return { enviado: true, hoy: hoy + 1, cupo };

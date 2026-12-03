@@ -289,13 +289,14 @@ function Remitente() {
               Enviar solos los correos aceptados y los seguimientos
             </label>
             <label>
-              Máximo de correos al día (primeros y seguimientos juntos)
+              Máximo de correos al día (primeros y seguimientos, a mano y automáticos, todos juntos)
               <input type="number" min={5} max={300} value={a.limiteDiario ?? 30} onChange={(e) => setA({ ...a, limiteDiario: Number(e.target.value) })} />
             </label>
             <p className="ayuda">
-              Salen desde {a.email || 'tu email'} todos los días, de 9 a 21 h, repartidos a lo largo del día. Para no caer en spam, el primer día salen como mucho 20 y el tope sube 10 cada
-              semana hasta tu máximo{a.envioAutomatico && !cambiado ? ` (hoy: ${envio.cupoHoy})` : ''}. Recibes una copia oculta de cada correo y las respuestas te llegan a tu buzón.
-              Cada correo lleva al final una línea para pedir no recibir más.
+              Con «Enviar ahora» puedes mandar hasta este máximo cada día. Los automáticos salen desde {a.email || 'tu email'} todos los días, de 9 a 21 h, repartidos a lo largo del día;
+              para no caer en spam, el primer día salen solos como mucho 20 y el tope sube 10 cada semana hasta tu máximo
+              {a.envioAutomatico && !cambiado ? ` (hoy: ${envio.cupoHoy})` : ''}. Recibes una copia oculta de cada correo y las respuestas te llegan a tu buzón. Cada correo lleva al final una
+              línea para pedir no recibir más.
             </p>
           </>
         ) : (
