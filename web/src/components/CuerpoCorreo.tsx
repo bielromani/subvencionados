@@ -26,7 +26,7 @@ export function CuerpoCorreo({
   useEffect(() => {
     if (vista !== 'diseno') return;
     let vivo = true;
-    const t = setTimeout(() => crm.vistaPrevia(cuerpo, origen).then((r) => vivo && setHtml(r.html), () => vivo && setHtml(null)), 150);
+    const t = setTimeout(() => crm.vistaPrevia(cuerpo, origen).then((r) => vivo && setHtml(r.html), () => vivo && setHtml(null)), 700);
     return () => ((vivo = false), clearTimeout(t));
   }, [vista, cuerpo, origen.propuesta, origen.mensaje]);
   const ajustarAlto = () => {

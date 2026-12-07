@@ -92,6 +92,10 @@ describe.skipIf(!url)('secuencias con Postgres', () => {
     const segundo = (await crm.bandeja(u, hoy)).find((m) => m.secuencia === secuencia.id)!;
     expect(segundo.paso).toBe(2);
     expect(segundo.cuerpo).toContain('Texto nuevo del segundo correo para Olot.');
+    // Sin cambios en las plantillas, no se vuelve a reescribir nada (ni se leen plantillas y catálogo por correo).
+    expect(await crm.refrescarSeguimientos(u)).toBe(0);
+    expect(await crm.contarBandeja(u, hoy)).toBe(1);
+    expect(await crm.idiomaDe(u, { mensaje: segundo.id })).toBe(entidadBase.idioma);
     // Retocado a mano: ya no se toca.
     await crm.editar(u, segundo.id, { asunto: segundo.asunto, cuerpo: 'A mano' });
     t.es.seguimientos[0] = t.ca.seguimientos[0] = 'Otro texto';

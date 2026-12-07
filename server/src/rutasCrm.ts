@@ -12,7 +12,7 @@ import { enviarMensaje, inicioDiaMadrid, pieBaja } from './crm/envio.js';
 import { enZona, idiomaDe } from './crm/idioma.js';
 import { configImapDesdeEntorno } from './crm/respuestas.js';
 import { elegirEspectaculos, noEncaja, prepararPropuestas, type PropuestaPreparada, redactarPropuesta } from './crm/prospeccion.js';
-import { acortarSaludo, completarPlantillas, LINEAS, tituloCorreo, type Linea, type PlantillasCarta, PLANTILLAS_GENERICAS, plantillasDe } from './crm/cartas.js';
+import { acortarSaludo, completarPlantillas, LINEAS, type Linea, type PlantillasCarta, PLANTILLAS_GENERICAS, plantillasDe } from './crm/cartas.js';
 import { type DatosDossier, dossierDeAnexo, dossierDeCorreo, dossierDeLinea, dossierDelCorreo, nombreArchivoDossier, pdfDossier } from './crm/dossier.js';
 import { FICHAS_NUEVAS_ARSVIA, FIRMA_ARSVIA, FIRMA_ARSVIA_CA, FIRMAS_ANTERIORES_ARSVIA, FUERA_DE_CARTAS_ARSVIA, PLANTILLAS_ARSVIA, TEXTOS_ANTERIORES_ARSVIA, TEXTOS_PRODUCCIONES_ARSVIA } from './crm/cartasArsvia.js';
 import type { OportunidadGestion } from './gestionFestivales.js';
@@ -585,23 +585,13 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     '/vista-previa',
     ruta(async (req, _r, u, c) => {
       const cuerpo = acortarSaludo(typeof req.body?.cuerpo === 'string' ? req.body.cuerpo.slice(0, 50_000) : '');
-      const a = await c.ajustes(u.id);
-      // El título de la línea, en el primer correo (de una propuesta o de la Bandeja).
-      let titulo: string | null = null;
-      let idioma: 'es' | 'ca' = 'es';
-      if (typeof req.body?.propuesta === 'string') {
-        const [ps, catalogo] = await Promise.all([c.propuestas(u.id), c.espectaculos(u.id)]);
-        const p = ps.find((x) => x.id === req.body.propuesta);
-        if (p) {
-          idioma = p.idioma;
-          titulo = tituloCorreo(catalogo.filter((e) => p.espectaculos.some((x) => x.id === e.id)), p.idioma, a);
-        }
-      } else if (typeof req.body?.mensaje === 'string') {
-        const x = await c.paraDossier(u.id, req.body.mensaje).catch(() => null);
-        if (x) idioma = x.idioma;
-        if (x?.paso === 1) titulo = tituloCorreo(x.espectaculos, x.idioma, a);
-      }
-      return { html: correoHtml(cuerpo, { cabecera: a.organizacion, titulo, pie: pieBaja(idioma), idioma }) };
+      // Se pide al escribir (cada pocas teclas): solo se lee el idioma del correo, para la línea de la baja. El correo
+      // ya no lleva membrete ni título, así que no hace falta nada más.
+      const idioma = await c.idiomaDe(u.id, {
+        ...(typeof req.body?.propuesta === 'string' && { propuesta: req.body.propuesta }),
+        ...(typeof req.body?.mensaje === 'string' && { mensaje: req.body.mensaje }),
+      });
+      return { html: correoHtml(cuerpo, { pie: pieBaja(idioma), idioma }) };
     }),
   );
   /** Enviar ahora desde la web (con el dossier en el primero): cuenta como envío efectivo y en el tope del día. */
@@ -640,6 +630,14 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
       const campana = typeof req.body?.campana === 'string' && req.body.campana ? req.body.campana : undefined;
       if (!(await c.espectaculos(u.id)).length) throw new ErrorCrm('Primero añade tu catálogo de espectáculos', 400);
       return { nuevas: await prepararParaCuenta(c, ctx, u.id, { limite, ccaa, ...(campana && { campana }) }) };
+    }),
+  );
+  /** Los números del menú (Bandeja y Propuestas), sin descargar los correos. */
+  r.get(
+    '/contadores',
+    ruta(async (_q, _r, u, c) => {
+      const [bandeja, propuestas] = await Promise.all([c.contarBandeja(u.id), c.contarPropuestas(u.id)]);
+      return { bandeja, propuestas };
     }),
   );
   /** Comunidades y sus provincias, tal como vienen en los datos (para el territorio de las campañas). */

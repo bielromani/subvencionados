@@ -146,8 +146,11 @@ export function App() {
   const [propuestas, setPropuestas] = useState(0);
   useEffect(() => {
     if (!usuario || cerrada) return;
-    crm.bandeja().then((r) => setPendientes(r.items.filter((m) => m.estado !== 'programado').length), () => setPendientes(0));
-    crm.propuestas().then((r) => setPropuestas(r.items.length), () => setPropuestas(0));
+    // Solo los números (antes se descargaban todos los correos en cada cambio de página).
+    crm.contadores().then(
+      (r) => (setPendientes(r.bandeja), setPropuestas(r.propuestas)),
+      () => (setPendientes(0), setPropuestas(0)),
+    );
   }, [usuario?.email, ruta.partes.join('/')]);
   const contador = (destino: string) => {
     const n = destino === 'bandeja' ? pendientes : destino === 'propuestas' ? propuestas : 0;

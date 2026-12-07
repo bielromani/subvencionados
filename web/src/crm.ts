@@ -431,6 +431,7 @@ export const crm = {
   anotar: (id: string, a: { tipo: TipoHistorial; texto?: string; oportunidad?: string | null; vence?: string | null }) => pedir(`/entidades/${id}/anotar`, 'POST', a),
   corregirEstado: (id: string, c: { estadoRelacion?: EstadoRelacion; noContactar?: boolean }) => pedir(`/entidades/${id}/estado`, 'POST', c),
   propuestas: () => pedir<{ items: PropuestaPreparada[] }>('/propuestas'),
+  contadores: () => pedir<{ bandeja: number; propuestas: number }>('/contadores'),
   cargarPlantillasArsvia: () => pedir<{ textos: number; creadas: number; apartadas: number; reescritas: number; aMano: number }>('/plantillas/arsvia', 'POST', {}),
   reescribirPropuestas: () => pedir<{ reescritas: number; aMano: number }>('/propuestas/reescribir', 'POST', {}),
   guardarZona: (zona: string) => pedir<{ zona: string }>('/zona', 'PUT', { zona }),

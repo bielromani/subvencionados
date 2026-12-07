@@ -6,6 +6,7 @@
 
 import type pg from 'pg';
 import type { AlmacenCuentas } from '../cuentas.js';
+import { createHash } from 'node:crypto';
 import { acortarSaludo } from './cartas.js';
 import { generarCarta } from './plantillas.js';
 import type { PropuestaPreparada } from './prospeccion.js';
@@ -168,6 +169,14 @@ const aSecuencia = (f: FilaSecuencia): Secuencia => ({
   creado: iso(f.creado)!,
   cerrada: iso(f.cerrada),
 });
+
+/** Cambia al cambiar la forma de escribir los seguimientos en el código: obliga a reescribir los pendientes una vez. */
+const VERSION_CARTAS = '2026-12-07';
+/** Lo que decide cómo se escribe un seguimiento: plantillas, firmas y la versión del código. */
+const huellaCartas = (a: AjustesCrm) =>
+  createHash('sha1')
+    .update(JSON.stringify([VERSION_CARTAS, a.plantillas ?? null, a.firma, a.firmaCa ?? '', a.remitente, a.organizacion, a.cargo ?? '']))
+    .digest('hex');
 
 type FilaMensaje = { id: string; secuencia: string; paso: number; asunto: string; cuerpo: string; estado: Mensaje['estado']; disponible_desde: Date | string; programado_para: Date | null; enviado_en: Date | null };
 const aMensaje = (f: FilaMensaje): Mensaje => ({
@@ -529,19 +538,27 @@ export class AlmacenCrm {
    * sigan la plantilla actual de «Cartas y firma», se vuelven a escribir los que no se han retocado a mano.
    */
   async refrescarSeguimientos(u: string): Promise<number> {
+    // Solo cuando han cambiado las plantillas o la firma (o la forma de escribir las cartas): si no, ni se mira.
+    // Antes se reescribían en cada visita a la Bandeja, leyendo plantillas y catálogo por cada seguimiento, y eso
+    // agotó la transferencia de datos de la base de datos.
+    const ajustes = await this.ajustes(u);
+    const huella = huellaCartas(ajustes);
+    if (ajustes.seguimientosAl === huella) return 0;
     const filas = await this.q<FilaMensaje>(
       `select m.* from crm_mensajes m join crm_secuencias s on s.id = m.secuencia
        where m.usuario = $1 and m.paso > 1 and not m.editado and m.estado in ('borrador', 'aprobado', 'programado') and s.estado in ('activa', 'pausada')`,
       [u],
     );
     let cambiados = 0;
+    const catalogo = filas.length ? await this.espectaculos(u) : [];
     for (const m of filas) {
       const [s] = await this.q<FilaSecuencia>('select * from crm_secuencias where id = $1', [m.secuencia]);
-      const carta = await this.cartaDePaso((t, v) => this.q(t, v), u, s!, m.paso);
+      const carta = await this.cartaDePaso((t, v) => this.q(t, v), u, s!, m.paso, { catalogo, ajustes });
       if (carta.asunto === m.asunto && carta.cuerpo === m.cuerpo) continue;
       await this.q('update crm_mensajes set asunto = $2, cuerpo = $3 where id = $1 and not editado', [m.id, carta.asunto, carta.cuerpo]);
       cambiados++;
     }
+    await this.q("update crm_ajustes set datos = jsonb_set(datos, '{seguimientosAl}', to_jsonb($2::text)) where usuario = $1", [u, huella]);
     return cambiados;
   }
 
@@ -594,10 +611,10 @@ export class AlmacenCrm {
   }
 
   /** El correo de un paso de la secuencia, con la plantilla actual de la cuenta. */
-  private async cartaDePaso(q: Q, u: string, s: FilaSecuencia, paso: number) {
+  private async cartaDePaso(q: Q, u: string, s: FilaSecuencia, paso: number, ya: { catalogo?: Espectaculo[]; ajustes?: AjustesCrm } = {}) {
     const [o] = await q<FilaOportunidad>('select * from crm_oportunidades where id = $1', [s.oportunidad]);
     const [e] = await q<FilaEntidad>('select * from crm_entidades where id = $1', [s.entidad]);
-    const catalogo = await this.espectaculos(u);
+    const catalogo = ya.catalogo ?? (await this.espectaculos(u));
     // Los seguimientos responden a la primera carta: «Re:» con su asunto.
     const [primera] = await q<{ asunto: string }>('select asunto from crm_mensajes where secuencia = $1 and paso = 1 order by creado limit 1', [s.id]);
     const carta = generarCarta({
@@ -606,7 +623,7 @@ export class AlmacenCrm {
       oportunidad: aOportunidad(o!),
       espectaculos: catalogo.filter((x) => o!.espectaculos.includes(x.id)),
       ayuda: o!.tipo === 'subvencion' ? { titulo: o!.titulo, enlace: null } : null,
-      ajustes: await this.ajustes(u),
+      ajustes: ya.ajustes ?? (await this.ajustes(u)),
       asuntoInicial: primera?.asunto.replace(/^Re:\s*/i, ''),
     });
     return carta;
@@ -773,6 +790,29 @@ export class AlmacenCrm {
   async propuestas(u: string): Promise<(PropuestaPreparada & { id: string; creado: string })[]> {
     const filas = await this.q<{ id: string; datos: PropuestaPreparada; creado: Date }>("select id, datos, creado from crm_propuestas where usuario = $1 and estado = 'pendiente' order by puntos desc, creado", [u]);
     return filas.map((f) => ({ ...f.datos, cuerpo: acortarSaludo(f.datos.cuerpo), id: f.id, creado: f.creado.toISOString() }));
+  }
+
+  /** El idioma de una propuesta o de un correo (consulta mínima, para la vista previa). */
+  async idiomaDe(u: string, de: { propuesta?: string; mensaje?: string }): Promise<'es' | 'ca'> {
+    const uuid = /^[0-9a-f-]{36}$/i;
+    let f: { idioma: string | null } | undefined;
+    if (de.propuesta && uuid.test(de.propuesta)) [f] = await this.q<{ idioma: string | null }>("select datos->>'idioma' as idioma from crm_propuestas where id = $1 and usuario = $2", [de.propuesta, u]);
+    else if (de.mensaje && uuid.test(de.mensaje))
+      [f] = await this.q<{ idioma: string | null }>(
+        "select e.datos->>'idioma' as idioma from crm_mensajes m join crm_secuencias s on s.id = m.secuencia join crm_entidades e on e.id = s.entidad where m.id = $1 and m.usuario = $2",
+        [de.mensaje, u],
+      );
+    return f?.idioma === 'ca' ? 'ca' : 'es';
+  }
+
+  /** Correos por revisar o enviar en la Bandeja (sin los programados): solo el número, para el menú. */
+  async contarBandeja(u: string, hoy = new Date()): Promise<number> {
+    const [f] = await this.q<{ n: string }>(
+      `select count(*) as n from crm_mensajes m join crm_secuencias s on s.id = m.secuencia
+       where m.usuario = $1 and m.estado in ('borrador', 'aprobado') and m.disponible_desde <= $2::date and s.estado = 'activa'`,
+      [u, hoy.toISOString().slice(0, 10)],
+    );
+    return Number(f?.n ?? 0);
   }
 
   async contarPropuestas(u: string): Promise<number> {

@@ -204,6 +204,8 @@ export interface AjustesCrm {
   anexos?: Anexo[];
   /** Campañas: unas producciones, a un territorio, con su propia carta. */
   campanas?: Campana[];
+  /** Huella de las plantillas con que se escribieron los seguimientos pendientes (para no reescribirlos sin motivo). */
+  seguimientosAl?: string;
 }
 
 /** Textos de la portada y el final de un anexo a medida, en un idioma; vacío, el de la línea principal. */
