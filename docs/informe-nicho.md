@@ -1,18 +1,18 @@
 # Informe del nicho: subvenciones públicas para música en España
 
-Generado el 2026-12-07 con `npm run informe` a partir de `datos/bdns/`. Fuente: Base de
+Generado el 2026-12-08 con `npm run informe` a partir de `datos/bdns/`. Fuente: Base de
 Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por reglas (ver
 `server/src/clasificacion/musica.ts`); la precisión medida está en `docs/evaluacion-clasificador.md`.
 
 ## Resumen
 
 - Periodo cubierto: 2014-01-15 a 2026-12-07.
-- Convocatorias de música: **16.769**; compatibles con jazz, clásica u ópera: **12.102**
-  (2.602 concursos y 9.500 concesiones directas o nominativas).
+- Convocatorias de música: **16.770**; compatibles con jazz, clásica u ópera: **12.103**
+  (2.602 concursos y 9.501 concesiones directas o nominativas).
 - Importe concedido registrado en las compatibles: **874.980.172 €**
   (526.180.668 € en concursos y 348.799.505 € en concesiones directas). Concesiones registradas desde 2022-01-01: la BDNS solo publica las de los últimos cuatro años.
-- Sin contar formación (escuelas de música, conservatorios, becas), que no es para el promotor: 10.218 convocatorias y 656.720.976 € concedidos.
-- Mencionan expresamente el estilo: jazz 434, clásica 3.318, ópera y lírica 437. El resto son ayudas de música en general.
+- Sin contar formación (escuelas de música, conservatorios, becas), que no es para el promotor: 10.219 convocatorias y 656.720.976 € concedidos.
+- Mencionan expresamente el estilo: jazz 434, clásica 3.319, ópera y lírica 437. El resto son ayudas de música en general.
 - Concursos con el plazo abierto hoy: **9**; por abrir: **10**.
 - Convocatorias que se repiten año tras año (series): 1.939; previstas en los próximos 3 meses según su
   historial (estimación): 337.
@@ -34,7 +34,7 @@ Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por regla
 | 2023 | 1.337 | 308 | 1.029 | 194.535.516 € | 164.137.166 € |
 | 2024 | 1.405 | 329 | 1.076 | 219.492.455 € | 191.026.791 € |
 | 2025 | 1.469 | 316 | 1.153 | 258.694.941 € | 216.539.310 € |
-| 2026 (en curso) | 1.356 | 306 | 1.050 | 198.997.991 € | 93.161.559 € |
+| 2026 (en curso) | 1.357 | 306 | 1.051 | 199.002.791 € | 93.161.559 € |
 
 El concedido de los años recientes crece con el tiempo: las concesiones se registran meses después de la convocatoria.
 
@@ -42,7 +42,7 @@ El concedido de los años recientes crece con el tiempo: las concesiones se regi
 
 | Actividad | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| Sin especificar | 7.791 | 714 | 369.225.577 € |
+| Sin especificar | 7.792 | 714 | 369.225.577 € |
 | Formación (escuelas, conservatorios, becas) | 1.884 | 1.028 | 218.259.196 € |
 | Festivales, ciclos y programación | 1.792 | 589 | 200.285.063 € |
 | Producción y creación | 613 | 522 | 144.012.190 € |
@@ -59,7 +59,7 @@ importes altos pero no es una oportunidad para el promotor.
 
 | Ámbito | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| Cataluña | 2.658 | 524 | 292.051.240 € |
+| Cataluña | 2.659 | 524 | 292.051.240 € |
 | Comunitat Valenciana | 2.342 | 492 | 146.764.469 € |
 | Canarias | 937 | 85 | 79.442.644 € |
 | Andalucía | 836 | 125 | 35.360.722 € |
@@ -84,7 +84,7 @@ importes altos pero no es una oportunidad para el promotor.
 
 | Administración | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| local | 10.126 | 1.761 | 295.535.700 € |
+| local | 10.127 | 1.761 | 295.535.700 € |
 | autonomica | 1.693 | 751 | 487.790.393 € |
 | estatal | 199 | 36 | 91.323.440 € |
 | otra | 84 | 54 | 330.639 € |
