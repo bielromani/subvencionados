@@ -1,6 +1,6 @@
 # Informe del nicho: subvenciones públicas para música en España
 
-Generado el 2026-12-16 con `npm run informe` a partir de `datos/bdns/`. Fuente: Base de
+Generado el 2026-12-17 con `npm run informe` a partir de `datos/bdns/`. Fuente: Base de
 Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por reglas (ver
 `server/src/clasificacion/musica.ts`); la precisión medida está en `docs/evaluacion-clasificador.md`.
 
@@ -9,9 +9,9 @@ Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por regla
 - Periodo cubierto: 2014-01-15 a 2026-12-16.
 - Convocatorias de música: **16.819**; compatibles con jazz, clásica u ópera: **12.140**
   (2.604 concursos y 9.536 concesiones directas o nominativas).
-- Importe concedido registrado en las compatibles: **886.985.270 €**
-  (526.189.668 € en concursos y 360.795.603 € en concesiones directas). Concesiones registradas desde 2022-01-01: la BDNS solo publica las de los últimos cuatro años.
-- Sin contar formación (escuelas de música, conservatorios, becas), que no es para el promotor: 10.251 convocatorias y 659.721.394 € concedidos.
+- Importe concedido registrado en las compatibles: **886.997.770 €**
+  (526.189.668 € en concursos y 360.808.103 € en concesiones directas). Concesiones registradas desde 2022-01-01: la BDNS solo publica las de los últimos cuatro años.
+- Sin contar formación (escuelas de música, conservatorios, becas), que no es para el promotor: 10.251 convocatorias y 659.733.894 € concedidos.
 - Mencionan expresamente el estilo: jazz 435, clásica 3.331, ópera y lírica 438. El resto son ayudas de música en general.
 - Concursos con el plazo abierto hoy: **7**; por abrir: **9**.
 - Convocatorias que se repiten año tras año (series): 1.943; previstas en los próximos 3 meses según su
@@ -34,7 +34,7 @@ Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por regla
 | 2023 | 1.337 | 308 | 1.029 | 194.535.516 € | 164.137.166 € |
 | 2024 | 1.405 | 329 | 1.076 | 219.492.455 € | 191.026.791 € |
 | 2025 | 1.469 | 316 | 1.153 | 258.694.941 € | 216.539.310 € |
-| 2026 (en curso) | 1.394 | 308 | 1.086 | 211.557.323 € | 105.166.657 € |
+| 2026 (en curso) | 1.394 | 308 | 1.086 | 211.557.323 € | 105.179.157 € |
 
 El concedido de los años recientes crece con el tiempo: las concesiones se registran meses después de la convocatoria.
 
@@ -42,9 +42,9 @@ El concedido de los años recientes crece con el tiempo: las concesiones se regi
 
 | Actividad | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| Sin especificar | 7.820 | 714 | 369.465.521 € |
+| Sin especificar | 7.820 | 714 | 369.468.021 € |
 | Formación (escuelas, conservatorios, becas) | 1.889 | 1.029 | 227.263.876 € |
-| Festivales, ciclos y programación | 1.796 | 590 | 203.045.537 € |
+| Festivales, ciclos y programación | 1.796 | 590 | 203.055.537 € |
 | Producción y creación | 613 | 522 | 144.012.190 € |
 | Internacionalización | 501 | 219 | 64.534.039 € |
 | Equipamiento e inversiones | 408 | 197 | 65.975.615 € |
@@ -60,14 +60,14 @@ importes altos pero no es una oportunidad para el promotor.
 | Ámbito | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
 | Cataluña | 2.666 | 525 | 292.127.581 € |
-| Comunitat Valenciana | 2.352 | 492 | 155.767.843 € |
+| Comunitat Valenciana | 2.352 | 492 | 155.770.343 € |
 | Canarias | 938 | 85 | 79.442.644 € |
 | Andalucía | 840 | 125 | 35.437.722 € |
 | Galicia | 780 | 210 | 32.846.485 € |
 | Castilla y León | 568 | 110 | 9.449.100 € |
 | Castilla-La Mancha | 565 | 67 | 9.843.803 € |
 | País Vasco | 537 | 133 | 35.518.880 € |
-| Aragón | 467 | 124 | 7.826.711 € |
+| Aragón | 467 | 124 | 7.836.711 € |
 | Sin restricción territorial | 385 | 128 | 94.535.855 € |
 | Región de Murcia | 359 | 38 | 17.083.345 € |
 | Illes Balears | 326 | 97 | 18.960.084 € |
@@ -84,8 +84,8 @@ importes altos pero no es una oportunidad para el promotor.
 
 | Administración | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| local | 10.159 | 1.763 | 295.793.318 € |
-| autonomica | 1.697 | 751 | 499.487.873 € |
+| local | 10.159 | 1.763 | 295.795.818 € |
+| autonomica | 1.697 | 751 | 499.497.873 € |
 | estatal | 200 | 36 | 91.373.440 € |
 | otra | 84 | 54 | 330.639 € |
 
