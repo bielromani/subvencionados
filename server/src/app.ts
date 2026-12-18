@@ -1,6 +1,7 @@
 import { enviarMensaje, horaMadrid } from './crm/envio.js';
 import express, { type Request } from 'express';
 import { accion } from './accion.js';
+import type { AyudaParaSolicitar } from './rutasCrm.js';
 import { emailAviso } from './avisos.js';
 import type { AlmacenCuentas, DatosLista } from './cuentas.js';
 import { type Enviar, escaparHtml } from './email.js';
@@ -410,7 +411,45 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
     const p = plazo(c);
     return p === 'abierta' || p === 'proxima';
   };
+  // Ayudas que podría pedir una entidad (no las de quien programa), abiertas o a punto de abrir, con lo que dicen el
+  // extracto y las bases (importe, porcentaje, plazo, beneficiarios). Se calcula una vez al día: lee las bases.
+  let paraSolicitar: { dia: string; items: AyudaParaSolicitar[] } | null = null;
+  const ayudasParaSolicitar = (): AyudaParaSolicitar[] => {
+    const dia = new Date().toISOString().slice(0, 10);
+    if (paraSolicitar?.dia === dia) return paraSolicitar.items;
+    // Las abiertas o a punto de abrir y, para preparar la próxima edición, las de los últimos 14 meses (la más
+    // reciente de cada serie: muchas se repiten cada año).
+    const hace14 = new Date(Date.now() - 425 * 86_400_000).toISOString().slice(0, 10);
+    const porSerie = new Map<string, Convocatoria>();
+    for (const c of repo.listarConvocatorias()) {
+      if (c.tipo === 'directa' || c.clasificacion.destino !== 'grupos' || !(vigente(c) || (c.fechaPublicacion ?? '') >= hace14)) continue;
+      const clave = c.serie?.id ?? c.id;
+      const otra = porSerie.get(clave);
+      if (!otra || (c.fechaPublicacion ?? '') > (otra.fechaPublicacion ?? '')) porSerie.set(clave, c);
+    }
+    const items = [...porSerie.values()]
+      .map((c) => {
+        const ficha = opciones.fichas?.leer(c.codigoBdns) ?? null;
+        const basica = fichaBasica(c.anuncios, ficha ? [] : documentosConTexto(c, (a) => opciones.leerTexto?.(a) ?? null));
+        const apartado = (tipo: string) => basica.extracto?.apartados.filter((a) => a.tipo === tipo).map((a) => a.texto).join('\n') ?? '';
+        const d = ficha?.datos;
+        return {
+          convocatoria: c,
+          accion: accion(c, ficha, ficha ? null : basica, [], false),
+          textos: {
+            beneficiarios: [apartado('beneficiarios'), d?.beneficiarios.valor ?? '', ...(d?.requisitos.map((r) => r.texto) ?? [])].join('\n'),
+            objeto: [apartado('objeto'), d?.objeto.valor ?? ''].join('\n'),
+          },
+          sede: (ficha?.datos.presentacion.url.valor ?? null) as string | null,
+          documentacion: d?.documentacion.map((x) => x.texto) ?? [],
+          criterios: d?.criterios.map((x) => (x.puntosMaximos != null ? `${x.criterio} (hasta ${x.puntosMaximos} puntos)` : x.criterio)) ?? [],
+        };
+      });
+    paraSolicitar = { dia, items };
+    return items;
+  };
   const ctxCrm: ContextoCrm = {
+        ayudasParaSolicitar,
         programador: (id) => dir().programadores.find((p) => p.id === id) ?? festivalComoCliente(id),
         contactoFestival: (id) => {
           const f = dir().festivales.find((x) => x.id === id);

@@ -1,6 +1,9 @@
 // API del CRM (/api/crm): catálogo, entidades, oportunidades, secuencias, bandeja de aprobación, historial, panel de
 // trabajo y encaje con ayudas y licitaciones. Todo es de la cuenta que ha iniciado sesión.
 
+import { prepararSolicitud } from './crm/solicitud.js';
+import type { Accion } from './accion.js';
+import { analizarAyuda, ARSVIA, type TextosAyuda } from './crm/ayudasEntidad.js';
 import { randomUUID } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import type { ContratoVista } from './contratos/vista.js';
@@ -27,6 +30,19 @@ import type { Convocatoria } from './tipos.js';
 type ProgramadorConContacto = Programador & { codigoIne: string | null };
 
 /** Lo que el CRM necesita de los datos públicos de la app. */
+/** Una ayuda que podría pedir la entidad, con lo necesario para analizarla. */
+export interface AyudaParaSolicitar {
+  convocatoria: Convocatoria;
+  accion: Accion;
+  textos: TextosAyuda;
+  /** Dirección de la sede electrónica o del trámite, si la ficha de las bases la da. */
+  sede: string | null;
+  /** Documentos que hay que presentar (de la ficha de las bases). */
+  documentacion: string[];
+  /** Criterios de valoración (de la ficha de las bases). */
+  criterios: string[];
+}
+
 export interface ContextoCrm {
   /** Tipografías del dossier en PDF (datos/fuentes). */
   rutaFuentes?: string;
@@ -48,6 +64,8 @@ export interface ContextoCrm {
   programadores: () => ProgramadorConContacto[];
   ayudasProgramadores: () => Convocatoria[];
   gestionDe: (programadorId: string) => OportunidadGestion | undefined;
+  /** Ayudas que podría pedir la propia entidad (abiertas o a punto de abrir), con su extracto y lo que dicen las bases. */
+  ayudasParaSolicitar?: () => AyudaParaSolicitar[];
   /** Ayudas útiles registradas desde una fecha. */
   ayudasNuevas: (desde: string) => Convocatoria[];
   resumida: (c: Convocatoria) => unknown;
@@ -640,6 +658,52 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     ruta(async (_q, _r, u, c) => {
       const [bandeja, propuestas] = await Promise.all([c.contarBandeja(u.id), c.contarPropuestas(u.id)]);
       return { bandeja, propuestas };
+    }),
+  );
+  /**
+   * Ayudas para pedir: todas las abiertas o a punto de abrir que podría pedir la entidad, analizadas («sí», «quizá» o
+   * «no» con el motivo) y con las producciones del catálogo que caben.
+   */
+  r.get(
+    '/ayudas-entidad',
+    ruta(async (_q, _r, u, c) => {
+      const catalogo = await c.espectaculos(u.id);
+      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => {
+        const cv = x.convocatoria;
+        return {
+          id: cv.id,
+          codigoBdns: cv.codigoBdns,
+          titulo: cv.titulo,
+          organo: cv.organoNiveles.slice(1).join(' · ') || cv.organo,
+          ambito: cv.ambitoNacional ? 'Toda España' : (cv.provincias.length ? cv.provincias : cv.ccaa).join(', ') || 'No consta',
+          presupuesto: cv.presupuesto,
+          plazo: x.accion.plazo,
+          /** Próxima edición prevista (aaaa-mm), si se repite cada año. Estimación, no dato oficial. */
+          proxima: cv.serie?.proximaPrevista ?? null,
+          cuanto: x.accion.cuanto,
+          urlBases: cv.urlBases,
+          analisis: analizarAyuda(cv, x.accion, x.textos, catalogo, ARSVIA),
+        };
+      });
+      const orden = { si: 0, quiza: 1, no: 2 } as const;
+      // Primero las abiertas; dentro, por veredicto y por fecha de cierre.
+      const abierta = (x: (typeof items)[number]) => (x.plazo.estado === 'abierta' || x.plazo.estado === 'proxima' ? 0 : 1);
+      items.sort((a, b) => abierta(a) - abierta(b) || orden[a.analisis.veredicto] - orden[b.analisis.veredicto] || (a.plazo.dias ?? 9999) - (b.plazo.dias ?? 9999));
+      return { items };
+    }),
+  );
+  /** La carpeta de la solicitud de una ayuda: carta, memoria, presupuesto y cómo presentarla (para revisar). */
+  r.get(
+    '/ayudas-entidad/:id/solicitud',
+    ruta(async (q, _r, u, c) => {
+      const x = (ctx.ayudasParaSolicitar?.() ?? []).find((y) => y.convocatoria.id === q.params.id);
+      if (!x) throw new ErrorCrm('Esa ayuda ya no está abierta', 404);
+      const [catalogo, a] = await Promise.all([c.espectaculos(u.id), c.ajustes(u.id)]);
+      const pedidas = typeof q.query.producciones === 'string' ? q.query.producciones.split(',') : [];
+      const producciones = catalogo.filter((e) => pedidas.includes(e.id));
+      if (!producciones.length) throw new ErrorCrm('Elige al menos una producción para la solicitud', 400);
+      const idioma = q.query.idioma === 'ca' ? 'ca' : q.query.idioma === 'es' ? 'es' : undefined;
+      return prepararSolicitud(x.convocatoria, x.accion, x, producciones, a, new Date(), idioma);
     }),
   );
   /** Comunidades y sus provincias, tal como vienen en los datos (para el territorio de las campañas). */

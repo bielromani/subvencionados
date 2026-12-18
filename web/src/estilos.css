@@ -5687,3 +5687,43 @@ kbd {
   padding-left: 24px;
   font-size: 0.92rem;
 }
+
+/* Ayudas para pedir */
+.lista-ayudas-entidad {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cabecera-ayuda {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.cabecera-ayuda h3 {
+  margin: 0 0 2px;
+  font-size: 1rem;
+}
+.sigla.tono-gris {
+  background: var(--borde);
+}
+.lista-motivos {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  font-size: 0.92rem;
+}
+.lista-motivos.dudas {
+  color: var(--texto-suave);
+}
+.producciones-ayuda {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.texto-solicitud {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 0.92rem;
+  margin: 0;
+}

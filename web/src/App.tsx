@@ -24,6 +24,7 @@ import { Bandeja } from './pages/Bandeja';
 import { Propuestas } from './pages/Propuestas';
 import { Catalogo } from './pages/Catalogo';
 import { Resultados } from './pages/Resultados';
+import { AyudasEntidad } from './pages/AyudasEntidad';
 import { PaginaEntidad, Seguimiento } from './pages/Seguimiento';
 import { useRuta } from './ruta';
 import type { Meta } from './tipos';
@@ -37,7 +38,7 @@ const MENU: [string, Entrada[]][] = [
 ];
 const MENU_CUENTA: [string, Entrada[]][] = [
   ['Trabajo', [['', 'Hoy', 'inicio'], ['propuestas', 'Propuestas', 'propuestas'], ['bandeja', 'Bandeja', 'bandeja'], ['seguimiento', 'Mis entidades', 'entidades'], ['resultados', 'Resultados', 'resultados'], ['clientes', 'Clientes', 'clientes']]],
-  ['Oportunidades', [['explorar', 'Ayudas', 'ayudas'], ['contratos', 'Licitaciones', 'contratos'], ['donde-tocar', 'Festivales', 'festivales']]],
+  ['Oportunidades', [['pedir-ayudas', 'Ayudas para pedir', 'cartas'], ['explorar', 'Ayudas', 'ayudas'], ['contratos', 'Licitaciones', 'contratos'], ['donde-tocar', 'Festivales', 'festivales']]],
   ['Mi cartera', [['catalogo', 'Catálogo', 'catalogo'], ['cartas', 'Cartas y firma', 'cartas'], ['guardadas', 'Mi lista', 'lista']]],
   ['Consulta', [['mercado', 'Datos del sector', 'grafico']]],
 ];
@@ -69,6 +70,7 @@ const CABECERAS: Record<string, [string, string]> = {
   'donde-tocar': ['Festivales', 'Festivales, ciclos y circuitos, y dónde se externaliza su gestión.'],
   catalogo: ['Catálogo', 'Tus producciones: con ellas se eligen los sitios y se escriben los correos.'],
   cartas: ['Cartas y firma', 'Cómo se escriben tus correos y quién los firma.'],
+  'pedir-ayudas': ['Ayudas para pedir', 'Las subvenciones que podría pedir ArsVia, revisadas una a una: si sirven, por qué, cuánto cubren y la solicitud preparada para revisar.'],
   resultados: ['Resultados', 'Qué funciona: cuántos contactos responden, en qué correo y con qué propuestas.'],
   guardadas: ['Mi lista', 'Lo que has marcado para seguir.'],
   perfil: ['Mi perfil', 'Tus grupos, estilos y territorio.'],
@@ -294,6 +296,7 @@ export function App() {
         {meta && pagina === 'propuestas' && <Propuestas meta={meta} />}
         {meta && (pagina === 'catalogo' || pagina === 'cartas') && <Catalogo key={pagina} modo={pagina === 'cartas' ? 'cartas' : 'producciones'} />}
         {meta && pagina === 'resultados' && <Resultados />}
+        {meta && pagina === 'pedir-ayudas' && <AyudasEntidad />}
         {meta && pagina === 'seguimiento' && <Seguimiento />}
         {meta && pagina === 'entidad' && id && <PaginaEntidad id={id} />}
         {meta && pagina === 'perfil' && <Perfil meta={meta} alGuardar={() => (window.location.hash = '#/')} />}

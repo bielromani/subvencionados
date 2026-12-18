@@ -415,7 +415,41 @@ async function pedir<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise
   return j as T;
 }
 
+/** Una ayuda que podría pedir la entidad, con el análisis «¿nos sirve?». */
+export interface AyudaEntidad {
+  id: string;
+  codigoBdns: string;
+  titulo: string;
+  organo: string;
+  ambito: string;
+  presupuesto: number | null;
+  plazo: { estado: string; texto: string; nota?: string; dias: number | null; urgente: boolean };
+  proxima: string | null;
+  cuanto: { importeMaximo: number | null; porcentajeMaximo: number | null };
+  urlBases: string | null;
+  analisis: {
+    veredicto: 'si' | 'quiza' | 'no';
+    aFavor: string[];
+    dudas: string[];
+    descarte: string | null;
+    producciones: { id: string; nombre: string; precio: number; cubre: number | null }[];
+  };
+}
+/** La carpeta de una solicitud, para revisar. */
+export interface Solicitud {
+  idioma: 'es' | 'ca';
+  importe: number | null;
+  coste: number;
+  carta: string;
+  memoria: string;
+  presupuesto: string;
+  presentacion: string;
+}
+
 export const crm = {
+  ayudasEntidad: () => pedir<{ items: AyudaEntidad[] }>('/ayudas-entidad'),
+  solicitud: (id: string, producciones: string[], idioma?: 'es' | 'ca') =>
+    pedir<Solicitud>(`/ayudas-entidad/${encodeURIComponent(id)}/solicitud?producciones=${producciones.map(encodeURIComponent).join(',')}${idioma ? `&idioma=${idioma}` : ''}`),
   panel: () => pedir<Panel>('/panel'),
   ajustes: () => pedir<{ ajustes: AjustesCrm; envioConectado: boolean; cupoHoy: number; buzonConectado?: boolean }>('/ajustes'),
   guardarAjustes: (a: AjustesCrm) => pedir('/ajustes', 'PUT', a),
