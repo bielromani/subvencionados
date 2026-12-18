@@ -398,6 +398,8 @@ export interface Panel {
   catalogo: number;
   /** Subvenciones que interesan con algo en las próximas dos semanas. */
   solicitudes?: FechaSolicitud[];
+  /** Solicitudes preparadas con IA en la última semana. */
+  preparadasIa?: { id: string; titulo: string; organo: string; fecha: string }[];
 }
 
 export class ErrorCrm extends Error {
@@ -431,6 +433,8 @@ export interface AyudaEntidad {
   urlBases: string | null;
   /** Cuándo empezar a preparar, cuándo abre (o se espera) y cuándo cierra; solo si interesa. */
   fechas: FechaSolicitud[];
+  /** Cuándo se preparó la solicitud con IA (con las producciones propuestas), si ya se ha hecho. */
+  preparadaIa?: string | null;
   analisis: {
     veredicto: 'si' | 'quiza' | 'no';
     aFavor: string[];

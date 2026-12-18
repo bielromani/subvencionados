@@ -130,6 +130,17 @@ export function PanelTrabajo() {
         otras: [{ texto: 'Descartar', alPulsar: descartar(x.id, 'esta llamada') }],
       }),
     ),
+    ...(p.preparadasIa ?? []).map(
+      (x): Tarea => ({
+        clave: `ia-${x.id}`,
+        tono: 'verde',
+        sigla: 'IA',
+        titulo: `Solicitud preparada para revisar: ${x.titulo.length > 90 ? `${x.titulo.slice(0, 88).replace(/\s+\S*$/, '')}…` : x.titulo}`,
+        detalle: `${x.organo} · memoria y carta redactadas leyendo las bases`,
+        cuando: relativo(x.fecha),
+        accion: { texto: 'Revisar', href: `#/convocatoria/${encodeURIComponent(x.id)}` },
+      }),
+    ),
     ...(p.solicitudes ?? []).map(
       (f, _i, _xs, t = f.ayuda.titulo.length > 90 ? `${f.ayuda.titulo.slice(0, 88).replace(/\s+\S*$/, '')}…` : f.ayuda.titulo): Tarea => ({
         clave: `${f.tipo}-${f.ayuda.id}-${f.fecha}`,

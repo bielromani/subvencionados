@@ -233,6 +233,67 @@ export async function fechasDeSolicitudes(crm: AlmacenCrm, ctx: ContextoCrm, u: 
   return (ctx.ayudasParaSolicitar?.() ?? []).flatMap((x) => vistaDeAyuda(x, catalogo, hoy).fechas).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
+/** La clave con que se guarda una lectura con IA: misma ayuda, producciones e idioma = misma lectura. */
+export const claveIa = (id: string, producciones: string[], idioma: 'es' | 'ca') => `${VERSION_IA}|${id}|${[...producciones].sort().join(',')}|${idioma}`;
+
+/**
+ * Lee las bases de una ayuda con IA y redacta la solicitud (o devuelve la lectura ya guardada). La usan el botón de la
+ * carpeta y la lectura automática de cada hora. Respeta el tope de gasto del mes.
+ */
+export async function leerAyudaConIa(c: AlmacenCrm, ctx: ContextoCrm, u: string, id: string, pedidas: string[], idiomaPedido?: 'es' | 'ca', rehacer = false) {
+  if (!iaConectada()) throw new ErrorCrm('La IA no está conectada: falta la clave de la API de Claude en Vercel (ANTHROPIC_API_KEY)', 503);
+  const x = ctx.ayudaParaSolicitar?.(id);
+  if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
+  const [catalogo, a] = await Promise.all([c.espectaculos(u), c.ajustes(u)]);
+  const producciones = catalogo.filter((e) => pedidas.includes(e.id));
+  if (!producciones.length) throw new ErrorCrm('Elige al menos una producción para la solicitud', 400);
+  const idioma = idiomaPedido ?? idiomaSolicitud(x.convocatoria);
+  const clave = claveIa(x.convocatoria.id, pedidas, idioma);
+  if (!rehacer) {
+    const guardada = await c.lecturaIa(u, clave);
+    if (guardada) return { ...guardada, guardada: true };
+  }
+  // Tope de gasto al mes: con Haiku cada lectura cuesta menos de un céntimo, pero así no hay sorpresas.
+  const gastado = await c.gastoIaMes();
+  const tope = topeIaMensual();
+  if (gastado >= tope) throw new ErrorCrm(`Este mes ya se han gastado ${gastado.toFixed(2)} $ en lecturas con IA y el tope es ${tope} $. Se puede subir en Vercel (IA_TOPE_MENSUAL_USD).`, 429);
+  const org = a.organizacion || 'ArsVia – Music Projects';
+  const lectura = await leerConIa({
+    convocatoria: x.convocatoria,
+    extracto: x.extracto,
+    bases: x.bases(),
+    producciones,
+    ajustes: a,
+    idioma,
+    solicitante: `${org}: asociación sin ánimo de lucro con domicilio fiscal en Sitges (Barcelona, Cataluña). Produce y distribuye ópera, música sinfónico-coral, de cámara y jazz, a menudo en alianza con otras entidades.`,
+  });
+  await c.guardarLecturaIa(u, clave, lectura);
+  return { ...lectura, guardada: false, gastadoMes: gastado + lectura.uso.coste, tope };
+}
+
+/**
+ * Lectura automática (cada hora, una como mucho): la primera ayuda que interesa, abierta o a punto de abrir (o en el
+ * mes de empezar a prepararla), que aún no tenga su solicitud preparada con las producciones propuestas.
+ */
+export async function leerSiguienteConIa(c: AlmacenCrm, ctx: ContextoCrm, u: string, hoy = new Date()): Promise<string | null> {
+  if (!iaConectada()) return null;
+  const catalogo = await c.espectaculos(u);
+  const hechas = await c.clavesIa(u);
+  const enUnMes = new Date(hoy.getTime() + 45 * 86_400_000).toISOString().slice(0, 10);
+  const candidatas = (ctx.ayudasParaSolicitar?.() ?? [])
+    .map((x) => ({ x, v: vistaDeAyuda(x, catalogo, hoy) }))
+    .filter(({ v }) => v.analisis.veredicto !== 'no' && v.analisis.producciones.some((p) => p.recomendada))
+    .filter(({ v }) => v.plazo.estado === 'abierta' || v.plazo.estado === 'proxima' || v.fechas.some((f) => (f.tipo === 'abre' || f.tipo === 'prevista') && f.fecha <= enUnMes))
+    .sort((a, b) => (a.v.analisis.veredicto === 'si' ? 0 : 1) - (b.v.analisis.veredicto === 'si' ? 0 : 1) || (a.v.plazo.dias ?? 9999) - (b.v.plazo.dias ?? 9999));
+  for (const { x, v } of candidatas) {
+    const pedidas = v.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id);
+    if (hechas.has(claveIa(x.convocatoria.id, pedidas, idiomaSolicitud(x.convocatoria)))) continue;
+    await leerAyudaConIa(c, ctx, u, x.convocatoria.id, pedidas);
+    return x.convocatoria.id;
+  }
+  return null;
+}
+
 export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null, ctx: ContextoCrm, enviar: Enviar | null) {
   const r = express.Router();
 
@@ -707,8 +768,8 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
   r.get(
     '/ayudas-entidad',
     ruta(async (_q, _r, u, c) => {
-      const catalogo = await c.espectaculos(u.id);
-      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => vistaAyuda(x, catalogo));
+      const [catalogo, hechas] = await Promise.all([c.espectaculos(u.id), c.clavesIa(u.id)]);
+      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => conIa(vistaAyuda(x, catalogo), x, hechas));
       const orden = { si: 0, quiza: 1, no: 2 } as const;
       // Primero las abiertas; dentro, por veredicto y por fecha de cierre.
       const abierta = (x: (typeof items)[number]) => (x.plazo.estado === 'abierta' || x.plazo.estado === 'proxima' ? 0 : 1);
@@ -722,9 +783,16 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     ruta(async (q, _r, u, c) => {
       const x = ctx.ayudaParaSolicitar?.(String(q.params.id));
       if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
-      return vistaAyuda(x, await c.espectaculos(u.id));
+      const [catalogo, hechas] = await Promise.all([c.espectaculos(u.id), c.clavesIa(u.id)]);
+      return conIa(vistaAyuda(x, catalogo), x, hechas);
     }),
   );
+  /** Si ya tiene la solicitud preparada con IA (con las producciones propuestas): se marca y se abre directamente. */
+  function conIa<T extends ReturnType<typeof vistaDeAyuda>>(v: T, x: AyudaParaSolicitar, hechas: Map<string, Date>) {
+    const pedidas = v.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id);
+    const cuando = pedidas.length ? hechas.get(claveIa(x.convocatoria.id, pedidas, idiomaSolicitud(x.convocatoria))) : undefined;
+    return { ...v, preparadaIa: cuando ? cuando.toISOString() : null };
+  }
   function vistaAyuda(x: AyudaParaSolicitar, catalogo: Espectaculo[]) {
         return vistaDeAyuda(x, catalogo);
   }
@@ -734,38 +802,9 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
    */
   r.post(
     '/ayudas-entidad/:id/ia',
-    ruta(async (req, _r, u, c) => {
-      if (!iaConectada()) throw new ErrorCrm('La IA no está conectada: falta la clave de la API de Claude en Vercel (ANTHROPIC_API_KEY)', 503);
-      const x = ctx.ayudaParaSolicitar?.(String(req.params.id));
-      if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
-      const [catalogo, a] = await Promise.all([c.espectaculos(u.id), c.ajustes(u.id)]);
-      const pedidas = ids(req.body?.producciones);
-      const producciones = catalogo.filter((e) => pedidas.includes(e.id));
-      if (!producciones.length) throw new ErrorCrm('Elige al menos una producción para la solicitud', 400);
-      const idioma = req.body?.idioma === 'ca' ? 'ca' : req.body?.idioma === 'es' ? 'es' : idiomaSolicitud(x.convocatoria);
-      const clave = `${VERSION_IA}|${x.convocatoria.id}|${[...pedidas].sort().join(',')}|${idioma}`;
-      if (req.body?.rehacer !== true) {
-        const guardada = await c.lecturaIa(u.id, clave);
-        if (guardada) return { ...guardada, guardada: true };
-      }
-      // Tope de gasto al mes: con Haiku cada lectura cuesta menos de un céntimo, pero así no hay sorpresas.
-      const gastado = await c.gastoIaMes();
-      const tope = topeIaMensual();
-      if (gastado >= tope)
-        throw new ErrorCrm(`Este mes ya se han gastado ${gastado.toFixed(2)} $ en lecturas con IA y el tope es ${tope} $. Se puede subir en Vercel (IA_TOPE_MENSUAL_USD).`, 429);
-      const org = a.organizacion || 'ArsVia – Music Projects';
-      const lectura = await leerConIa({
-        convocatoria: x.convocatoria,
-        extracto: x.extracto,
-        bases: x.bases(),
-        producciones,
-        ajustes: a,
-        idioma,
-        solicitante: `${org}: asociación sin ánimo de lucro con domicilio fiscal en Sitges (Barcelona, Cataluña). Produce y distribuye ópera, música sinfónico-coral, de cámara y jazz, a menudo en alianza con otras entidades.`,
-      });
-      await c.guardarLecturaIa(u.id, clave, lectura);
-      return { ...lectura, guardada: false, gastadoMes: gastado + lectura.uso.coste, tope };
-    }),
+    ruta(async (req, _r, u, c) =>
+      leerAyudaConIa(c, ctx, u.id, String(req.params.id), ids(req.body?.producciones), req.body?.idioma === 'ca' ? 'ca' : req.body?.idioma === 'es' ? 'es' : undefined, req.body?.rehacer === true),
+    ),
   );
   /** La carpeta de la solicitud de una ayuda: carta, memoria, presupuesto y cómo presentarla (para revisar). */
   r.get(
@@ -963,6 +1002,15 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
         ayudas,
         licitaciones,
         catalogo: catalogo.length,
+        // Solicitudes preparadas con IA en la última semana: para revisarlas.
+        preparadasIa: [...(await c.clavesIa(u.id))]
+          .filter(([, cuando]) => cuando.getTime() >= Date.now() - 7 * 86_400_000)
+          .map(([clave, cuando]) => {
+            const id = clave.split('|')[1] ?? '';
+            const cv = ctx.ayudaParaSolicitar?.(id)?.convocatoria;
+            return cv ? { id, titulo: cv.titulo, organo: cv.organoNiveles.slice(1).join(' · ') || cv.organo, fecha: cuando.toISOString() } : null;
+          })
+          .filter((x) => x !== null),
         // Subvenciones que interesan con algo en las próximas dos semanas: empezar a preparar, abre o cierra.
         solicitudes: (await fechasDeSolicitudes(c, ctx, u.id)).filter((f) => f.fecha <= new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)),
       };

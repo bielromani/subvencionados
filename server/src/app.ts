@@ -8,7 +8,7 @@ import { emailAviso } from './avisos.js';
 import type { AlmacenCuentas, DatosLista } from './cuentas.js';
 import { type Enviar, escaparHtml } from './email.js';
 import { rutasCuenta, usuarioDeSesion } from './rutasCuenta.js';
-import { alertasCrm, type ContextoCrm, fechasDeSolicitudes, prepararParaCuenta, rutasCrm } from './rutasCrm.js';
+import { alertasCrm, type ContextoCrm, fechasDeSolicitudes, leerSiguienteConIa, prepararParaCuenta, rutasCrm } from './rutasCrm.js';
 import { descargarCatalogoArsvia } from './crm/importar.js';
 import { noEncaja } from './crm/prospeccion.js';
 import { cubreTerritorio, type OportunidadGestion, oportunidadesGestion } from './gestionFestivales.js';
@@ -1052,8 +1052,20 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
     const { enviar } = opciones;
     // Antes de enviar: las respuestas que hayan llegado al buzón paran sus seguimientos (también sin envío conectado).
     const respuestas = await leerRespuestas();
+    // Fase 2 automática: cada hora, una solicitud preparada con IA para la primera ayuda que interesa y aún no la tiene.
+    const conIa: (string | { error: string })[] = [];
+    if (crm) {
+      for (const u of await crm.usuariosConCatalogo()) {
+        try {
+          const id = await leerSiguienteConIa(crm, ctxCrm, u);
+          if (id) conIa.push(id);
+        } catch (e) {
+          conIa.push({ error: (e as Error).message });
+        }
+      }
+    }
     if (!crm || !enviar) {
-      res.json({ enviados: 0, respuestas, motivo: !crm ? 'Sin base de datos' : 'Sin servicio de email' });
+      res.json({ enviados: 0, respuestas, conIa, motivo: !crm ? 'Sin base de datos' : 'Sin servicio de email' });
       return;
     }
     let enviados = 0;
@@ -1077,7 +1089,7 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
         for (const m of await crm.colaAutomatica(u, quedan, ahora)) await mandar(u, m, a, true);
       }
     }
-    res.json({ enviados, fallidos: fallidos.length, respuestas });
+    res.json({ enviados, fallidos: fallidos.length, respuestas, conIa });
   });
 
   // Avisos por email (lo llama la tarea programada de Vercel cada mañana). A cada usuario se le envía como mucho uno

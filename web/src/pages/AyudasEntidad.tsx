@@ -108,11 +108,17 @@ function descargarWord(nombre: string, titulo: string, textos: string[]) {
 const dolares = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} $`;
 
 /** Fase 2: la IA lee las bases enteras y redacta la memoria y la carta adaptadas a esta convocatoria. */
-function ConIa({ a, elegidas, idioma }: { a: AyudaEntidad; elegidas: string[]; idioma: 'es' | 'ca' | undefined }) {
+function ConIa({ a, elegidas, idioma, idiomaPorDefecto }: { a: AyudaEntidad; elegidas: string[]; idioma: 'es' | 'ca' | undefined; idiomaPorDefecto: boolean }) {
+  // Ya preparada (la lectura automática de cada hora) con estas producciones: se abre sola, sin volver a pagar.
+  const propuestas = a.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id);
+  const yaPreparada = !!a.preparadaIa && propuestas.length === elegidas.length && propuestas.every((p) => elegidas.includes(p));
   const [l, setL] = useState<LecturaIa | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setL(null), [elegidas.join(','), idioma]);
+  useEffect(() => {
+    setL(null);
+    if (yaPreparada && idiomaPorDefecto) void leer();
+  }, [elegidas.join(','), idioma]);
   const leer = async (rehacer = false) => {
     setLeyendo(true);
     setError(null);
@@ -264,7 +270,7 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
           <Bloque titulo={s.idioma === 'ca' ? 'Memòria del projecte' : 'Memoria del proyecto'} texto={s.memoria} />
           <Bloque titulo={s.idioma === 'ca' ? 'Pressupost' : 'Presupuesto'} texto={s.presupuesto} />
           <Bloque titulo={s.idioma === 'ca' ? 'Com presentar-la' : 'Cómo presentarla'} texto={s.presentacion} />
-          {ia && <ConIa a={a} elegidas={elegidas} idioma={idioma ?? s.idioma} />}
+          {ia && <ConIa a={a} elegidas={elegidas} idioma={idioma ?? s.idioma} idiomaPorDefecto={idioma === undefined} />}
         </>
       )}
       {error && <p className="error">{error}</p>}
@@ -295,6 +301,9 @@ export function AnalisisAyuda({ a, conTitulo = true }: { a: AyudaEntidad; conTit
           )}
         </div>
       </div>
+      {a.preparadaIa && (
+        <p className="etiqueta-propuesta">✓ Solicitud preparada con IA el {new Date(a.preparadaIa).toLocaleDateString('es-ES')}: lista para revisar</p>
+      )}
       <p>
         <strong>{a.plazo.texto}</strong>
         {!abierta(a) && a.proxima && <span className="ayuda"> · Próxima edición prevista: {mes(a.proxima)} (estimación por los años anteriores)</span>}
@@ -319,7 +328,7 @@ export function AnalisisAyuda({ a, conTitulo = true }: { a: AyudaEntidad; conTit
           )}
           <p>
             <button type="button" className="boton" onClick={() => setAbiertaCarpeta((x) => !x)}>
-              {abiertaCarpeta ? 'Cerrar la solicitud' : 'Preparar la solicitud'}
+              {abiertaCarpeta ? 'Cerrar la solicitud' : a.preparadaIa ? 'Revisar la solicitud preparada' : 'Preparar la solicitud'}
             </button>{' '}
             {a.urlBases && (
               <a href={a.urlBases} target="_blank" rel="noreferrer">

@@ -40,3 +40,13 @@ describe('fase 2: lectura de las bases con IA', () => {
     expect(costeIa(200_000, 1_000)).toBeCloseTo((200_000 * 0.5 + 1_000 * 2.5) / 1_000_000, 8);
   });
 });
+
+describe('lectura automática', () => {
+  it('sin la clave de la API no hace nada (ni gasta)', async () => {
+    const { leerSiguienteConIa } = await import('../src/rutasCrm.js');
+    const antes = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    expect(await leerSiguienteConIa({} as never, {} as never, 'u')).toBeNull();
+    if (antes) process.env.ANTHROPIC_API_KEY = antes;
+  });
+});
