@@ -215,7 +215,14 @@ export class AlmacenCrm {
   constructor(private readonly cuentas: AlmacenCuentas) {}
 
   private preparar() {
-    this.listo ??= this.cuentas.preparar().then(() => this.cuentas.pool.query(ESQUEMA).then(() => undefined));
+    // Si falla (la base de datos caída o bloqueada), no se guarda el error: la próxima petición lo vuelve a intentar.
+    this.listo ??= this.cuentas
+      .preparar()
+      .then(() => this.cuentas.pool.query(ESQUEMA).then(() => undefined))
+      .catch((e: unknown) => {
+        this.listo = null;
+        throw e;
+      });
     return this.listo;
   }
 

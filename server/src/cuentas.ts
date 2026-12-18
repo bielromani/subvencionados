@@ -94,7 +94,14 @@ export class AlmacenCuentas {
 
   /** Crea las tablas de cuentas la primera vez (las del CRM dependen de ellas). */
   preparar(): Promise<void> {
-    this.listo ??= this.pool.query(ESQUEMA).then(() => undefined);
+    // Si falla (la base de datos caída o bloqueada), no se guarda el error: la próxima petición lo vuelve a intentar.
+    this.listo ??= this.pool
+      .query(ESQUEMA)
+      .then(() => undefined)
+      .catch((e: unknown) => {
+        this.listo = null;
+        throw e;
+      });
     return this.listo;
   }
 
