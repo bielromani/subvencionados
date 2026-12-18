@@ -108,28 +108,62 @@ export function prepararSolicitud(
   ].join('\n\n');
 
   const ca = idioma === 'ca';
+  // Como las memorias de Joan: datos generales, objetivos y justificación, actividades por capítulos, presupuesto por
+  // capítulos, adecuación a las bases y un apartado por criterio de valoración (títulos en mayúsculas).
+  const L = (es: string, cat: string) => (ca ? cat : es);
+  const porCapitulo = producciones.map((e) => ({ e, precio: e.precioMin ?? 0, pide: importe != null && coste ? Math.round((importe * (e.precioMin ?? 0)) / coste) : null }));
+  const pct = importe != null && coste ? Math.round((importe / coste) * 1000) / 10 : null;
   const memoria = [
-    `# ${ca ? 'Memòria del projecte' : 'Memoria del proyecto'}: ${proyecto}`,
-    `## 1. ${ca ? 'Entitat sol·licitant' : 'Entidad solicitante'}`,
+    `# ${L('Memoria del proyecto', 'Memòria del projecte')}: ${proyecto}`,
+    `## 1. ${L('Datos generales', 'Dades generals')}`,
     [
-      `${org} — ${ca ? 'associació sense ànim de lucre' : 'asociación sin ánimo de lucro'}`,
-      `NIF: [NIF de la ${ca ? 'associació' : 'asociación'}]`,
-      `${ca ? 'Domicili' : 'Domicilio'}: [${ca ? 'adreça' : 'dirección'}], 08870 Sitges (Barcelona)`,
-      `${ca ? 'Representant legal' : 'Representante legal'}: [${ca ? 'nom i càrrec' : 'nombre y cargo'}]`,
-      `${ca ? 'Contacte' : 'Contacto'}: ${[a.remitente, a.email, a.telefono, a.web].filter(Boolean).join(' · ')}`,
+      `- ${L('Entidad solicitante', 'Entitat sol·licitant')}: ${org} (${L('asociación sin ánimo de lucro', 'associació sense ànim de lucre')}) · NIF: [NIF]`,
+      `- ${L('Domicilio', 'Domicili')}: [${L('dirección', 'adreça')}], 08870 Sitges (Barcelona)`,
+      `- ${L('Representante legal', 'Representant legal')}: [${L('nombre y cargo', 'nom i càrrec')}]`,
+      `- ${L('Convocatoria', 'Convocatòria')}: ${c.titulo} (BDNS ${c.codigoBdns})`,
+      `- ${L('Periodo de ejecución', "Període d'execució")}: [${L('inicio – fin', 'inici – fi')}]`,
+      `- ${L('Ámbito territorial', 'Àmbit territorial')}: [${L('municipios y comunidades', 'municipis i comunitats')}]`,
+      `- ${L('Contacto', 'Contacte')}: ${[a.remitente, a.email, a.telefono].filter(Boolean).join(' · ') || '[contacto]'}`,
     ].join('\n'),
-    `## 2. ${ca ? 'Descripció del projecte' : 'Descripción del proyecto'}`,
-    ...producciones.flatMap((e) => descripcion(e, idioma)),
-    `## 3. ${ca ? 'Objectius' : 'Objetivos'}`,
-    ca
-      ? '[Adapteu-los als objectius de la convocatòria] Apropar la música clàssica, l’òpera i el jazz a públics diversos; oferir produccions de qualitat a preus assequibles per als programadors; afavorir la creació d’ocupació artística.'
-      : '[Adaptadlos a los objetivos de la convocatoria] Acercar la música clásica, la ópera y el jazz a públicos diversos; ofrecer producciones de calidad a precios asumibles para los programadores; favorecer el empleo artístico.',
-    `## 4. ${ca ? 'Calendari i llocs' : 'Calendario y lugares'}`,
-    ca ? '[Dates i llocs de les funcions previstes]' : '[Fechas y lugares de las funciones previstas]',
+    `## 2. ${L('Objetivos y justificación', 'Objectius i justificació')}`,
+    L(
+      '[Explicad en un párrafo por qué el proyecto encaja con la finalidad de la convocatoria y qué aporta: qué se programa, para qué públicos y dónde.]',
+      '[Expliqueu en un paràgraf per què el projecte encaixa amb la finalitat de la convocatòria i què aporta: què es programa, per a quins públics i on.]',
+    ),
+    `${L('Objetivos específicos', 'Objectius específics')}:`,
+    [
+      `- ${L('Acercar la música clásica, la ópera y el jazz a públicos diversos y a nuevos territorios.', 'Apropar la música clàssica, l’òpera i el jazz a públics diversos i a nous territoris.')}`,
+      `- ${L('[Objetivo propio de esta convocatoria]', '[Objectiu propi d’aquesta convocatòria]')}`,
+      `- ${L('[Objetivo propio de esta convocatoria]', '[Objectiu propi d’aquesta convocatòria]')}`,
+    ].join('\n'),
+    `## 3. ${L('Actividades previstas', 'Activitats previstes')}`,
+    ...porCapitulo.flatMap(({ e }, n) => [
+      `### ${L('Capítulo', 'Capítol')} ${n + 1} – ${e.nombre}`,
+      [`- ${L('Fecha', 'Data')}: [${L('fecha', 'data')}]`, `- ${L('Lugar', 'Lloc')}: [${L('sala y municipio', 'sala i municipi')}]`, `- ${L('Público previsto', 'Públic previst')}: [${L('aforo', 'aforament')}]`].join('\n'),
+      ...descripcion(e, idioma).slice(1),
+    ]),
+    `## 4. ${L('Presupuesto resumido por capítulos', 'Pressupost resumit per capítols')}`,
+    [
+      ...porCapitulo.map(
+        ({ e, precio, pide }, n) =>
+          `- ${n + 1}. ${e.nombre}: ${euros(precio)}${pide != null ? ` · ${L('se solicita', 'se sol·licita')} ${euros(pide)}${pct != null ? ` (${pct} %)` : ''}` : ''}`,
+      ),
+      `- TOTAL: ${euros(coste)}${importe != null ? ` · ${L('se solicita', 'se sol·licita')} ${euros(importe)}` : ''}`,
+    ].join('\n'),
+    `## 5. ${L('Adecuación a las bases', 'Adequació a les bases')}`,
+    [
+      `- ${L('Entidad beneficiaria', 'Entitat beneficiària')}: ${L('asociación sin ánimo de lucro con domicilio en Sitges (Barcelona)', 'associació sense ànim de lucre amb domicili a Sitges (Barcelona)')} [${L('comprobad el artículo de beneficiarios', "comproveu l'article de beneficiaris")}]`,
+      `- ${L('Importe', 'Import')}: ${
+        importeMaximo != null ? L(`dentro del máximo de ${euros(importeMaximo)} que fijan las bases`, `dins del màxim de ${euros(importeMaximo)} que fixen les bases`) : L('[límite de las bases]', '[límit de les bases]')
+      }`,
+      `- ${L('Porcentaje solicitado', 'Percentatge sol·licitat')}: ${pct != null ? `${pct} %` : '[%]'}${porcentajeMaximo != null ? L(` (máximo ${porcentajeMaximo} %)`, ` (màxim ${porcentajeMaximo} %)`) : ''}`,
+      `- ${L('Impacto social y accesibilidad', 'Impacte social i accessibilitat')}: [${L('entradas reducidas o sociales, actividades de mediación, subtítulos…', 'entrades reduïdes o socials, activitats de mediació, subtítols…')}]`,
+      `- ${L('Difusión', 'Difusió')}: [${L('prensa, radio y televisión, redes, programas de mano…', 'premsa, ràdio i televisió, xarxes, programes de mà…')}]`,
+    ].join('\n'),
     ...(extra.criterios?.length
       ? [
-          `## 5. ${ca ? 'Criteris de valoració' : 'Criterios de valoración'}`,
-          ...extra.criterios.map((x) => `- ${x}\n  ${ca ? '[Com hi respon el projecte]' : '[Cómo responde el proyecto]'}`),
+          `## 6. ${L('Criterios de valoración', 'Criteris de valoració')}`,
+          ...extra.criterios.flatMap((x) => [`### ${x.toUpperCase()}`, L('[Cómo responde el proyecto a este criterio, con datos concretos]', '[Com hi respon el projecte, amb dades concretes]')]),
         ]
       : []),
   ].join('\n\n');

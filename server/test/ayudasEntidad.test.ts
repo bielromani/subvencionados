@@ -25,10 +25,15 @@ describe('¿nos sirve esta ayuda?', () => {
   it('sí: Cataluña, admite asociaciones, con importe; y lo que cubre de cada producción', () => {
     const r = analizarAyuda(conv(), accion(), sin, catalogo);
     expect(r.veredicto).toBe('si');
-    expect(r.producciones).toEqual([
-      { id: 'req', nombre: 'Réquiem', precio: 20000, cubre: 10000 },
-      { id: 'trio', nombre: 'Trío de jazz', precio: 3000, cubre: 1500 },
+    expect(r.producciones).toMatchObject([
+      { id: 'req', nombre: 'Réquiem', precio: 20000, cubre: 10000, recomendada: true },
+      { id: 'trio', nombre: 'Trío de jazz', precio: 3000, cubre: 1500, recomendada: true },
     ]);
+    // Si la convocatoria nombra un estilo, se proponen las de ese estilo.
+    const jazz = analizarAyuda(conv({ clasificacion: { estilosExplicitos: ['jazz'] } as never }), accion(), sin, catalogo);
+    expect(jazz.producciones.filter((p) => p.recomendada).map((p) => p.id)).toEqual(['trio']);
+    // Proyectos en catalán: se avisa.
+    expect(analizarAyuda(conv({ titulo: 'Proyectos en lengua catalana u occitana' }), accion(), sin, catalogo).dudas.join()).toMatch(/catalán/);
     expect(cubreDe(20000, null, 80)).toBe(16000);
   });
   it('no: no admite asociaciones, es para comprar material, es un concurso o de otra comunidad con sede obligatoria', () => {
@@ -61,8 +66,10 @@ describe('carpeta de la solicitud', () => {
     expect(s.carta).toContain('Sitges, 18 de desembre del 2026');
     expect(s.carta).toContain('«Réquiem» i «Trío de jazz»');
     expect(s.carta).toContain('sol·licitem un ajut de 10.000 €');
-    expect(s.memoria).toContain('NIF: [NIF de la associació]');
-    expect(s.memoria).toContain('Calidad artística (hasta 40 puntos)');
+    expect(s.memoria).toContain('NIF: [NIF]');
+    expect(s.memoria).toContain('Capítol 1 – Réquiem');
+    expect(s.memoria).toContain('se sol·licita 10.000 €');
+    expect(s.memoria).toContain('### CALIDAD ARTÍSTICA (HASTA 40 PUNTOS)');
     expect(s.presupuesto).toContain('Total despeses: 23.000 €');
     expect(s.presentacion).toContain('- Memoria del proyecto');
     expect(prepararSolicitud(conv({ ccaa: ['Aragón'] }), accion(null, null), { sede: null, documentacion: [] }, catalogo, AJUSTES_POR_DEFECTO).carta).toContain('[importe]');

@@ -432,7 +432,7 @@ export interface AyudaEntidad {
     aFavor: string[];
     dudas: string[];
     descarte: string | null;
-    producciones: { id: string; nombre: string; precio: number; cubre: number | null }[];
+    producciones: { id: string; nombre: string; precio: number; cubre: number | null; recomendada: boolean; motivo: string }[];
   };
 }
 /** La carpeta de una solicitud, para revisar. */
@@ -448,6 +448,7 @@ export interface Solicitud {
 
 export const crm = {
   ayudasEntidad: () => pedir<{ items: AyudaEntidad[] }>('/ayudas-entidad'),
+  ayudaEntidad: (id: string) => pedir<AyudaEntidad>(`/ayudas-entidad/${encodeURIComponent(id)}`),
   solicitud: (id: string, producciones: string[], idioma?: 'es' | 'ca') =>
     pedir<Solicitud>(`/ayudas-entidad/${encodeURIComponent(id)}/solicitud?producciones=${producciones.map(encodeURIComponent).join(',')}${idioma ? `&idioma=${idioma}` : ''}`),
   panel: () => pedir<Panel>('/panel'),

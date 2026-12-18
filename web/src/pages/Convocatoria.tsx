@@ -1,4 +1,5 @@
 import { EncajeCatalogo } from '../components/EncajeCatalogo';
+import { AnalisisEnFicha } from './AyudasEntidad';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Contacto } from '../components/Contacto';
@@ -258,6 +259,7 @@ export function PaginaConvocatoria({ id }: { id: string }) {
       <Cabecera c={c} />
       <div className="ficha-cuerpo">
         <div className="ficha-principal">
+          <AnalisisEnFicha id={c.id} />
           {c.accion && <QueHacer a={c.accion} />}
           {(c.ficha || c.basica) && (
             <section className="bloque">

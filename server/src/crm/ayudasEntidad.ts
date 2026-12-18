@@ -32,6 +32,10 @@ export interface ProduccionQueCabe {
   precio: number;
   /** Lo que la ayuda podría cubrir de ese caché (importe máximo y porcentaje); null si las bases no lo dicen. */
   cubre: number | null;
+  /** La app la propone para esta solicitud (y la deja marcada). */
+  recomendada: boolean;
+  /** Por qué se propone (o por qué no). */
+  motivo: string;
 }
 
 export interface AnalisisAyuda {
@@ -163,10 +167,34 @@ export function analizarAyuda(
   else if (importeMaximo != null && importeMaximo < 1500) dudas.push(`Importe pequeño (${euros(importeMaximo)}): valorad si compensa el trabajo`);
   const producciones = catalogo
     .filter((e) => e.enCartas !== false && e.precioMin != null && ESTILO_DE_TIPO[e.tipo] && (!cl.musical || cl.estilosCompatibles.includes(ESTILO_DE_TIPO[e.tipo]!) || !cl.estilosCompatibles.length))
-    .map((e) => ({ id: e.id, nombre: e.nombre, precio: e.precioMin!, cubre: cubreDe(e.precioMin!, importeMaximo, porcentajeMaximo) }))
+    .map((e) => ({ id: e.id, nombre: e.nombre, precio: e.precioMin!, cubre: cubreDe(e.precioMin!, importeMaximo, porcentajeMaximo), estilo: ESTILO_DE_TIPO[e.tipo]! }))
     .sort((a, b) => (b.cubre ?? 0) - (a.cubre ?? 0) || a.precio - b.precio);
+  // Las que se proponen: las del estilo que nombra la convocatoria; si no nombra ninguno, las dos que más aprovechan
+  // la ayuda (o, sin importe conocido, las dos de caché más bajo, más fáciles de cubrir).
+  const explicitos = cl.estilosExplicitos.filter((e) => estilosCatalogo.has(e));
+  const conImporte = producciones.some((p) => p.cubre != null);
+  const porDefecto = new Set((conImporte ? producciones : [...producciones].sort((a, b) => a.precio - b.precio)).slice(0, 2).map((p) => p.id));
+  const propuestas: ProduccionQueCabe[] = producciones
+    .map(({ estilo, ...p }) => {
+      if (explicitos.length) {
+        const recomendada = explicitos.includes(estilo);
+        return { ...p, recomendada, motivo: recomendada ? `Es de ${NOMBRE_ESTILO[estilo]}, que la convocatoria nombra` : `La convocatoria nombra ${explicitos.map((e) => NOMBRE_ESTILO[e]).join(' y ')}` };
+      }
+      const recomendada = porDefecto.has(p.id);
+      const motivo =
+        p.cubre != null
+          ? `Cubriría ${euros(p.cubre)} de un caché de ${euros(p.precio)}${recomendada ? ': de las que más aprovechan la ayuda' : ''}`
+          : recomendada
+            ? 'Caché más bajo: más fácil de cubrir con la ayuda (las bases no dicen el importe)'
+            : 'También encaja por estilo';
+      return { ...p, recomendada, motivo };
+    })
+    .sort((a, b) => Number(b.recomendada) - Number(a.recomendada));
+  // Proyectos en catalán: no se sabe qué producciones se hacen en catalán; se avisa.
+  if (/\b(lengua catalana|llengua catalana|en catalan|en catala\b|occitan|occita\b|aranes)/.test(normal(`${c.titulo}\n${textos.objeto}`)))
+    dudas.push('Pide proyectos en catalán (u occitano): elegid producciones que se hagan o se canten en catalán');
 
   // El plazo no cambia el veredicto: una ayuda cerrada que se repite cada año es para preparar la próxima edición.
   const importantes = dudas.filter((d) => !/^Importe pequeño|^No consta el importe/.test(d));
-  return { veredicto: admitida === true && !importantes.length ? 'si' : 'quiza', aFavor, dudas, descarte: null, producciones };
+  return { veredicto: admitida === true && !importantes.length ? 'si' : 'quiza', aFavor, dudas, descarte: null, producciones: propuestas };
 }

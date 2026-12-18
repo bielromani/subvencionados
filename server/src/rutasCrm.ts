@@ -66,6 +66,8 @@ export interface ContextoCrm {
   gestionDe: (programadorId: string) => OportunidadGestion | undefined;
   /** Ayudas que podría pedir la propia entidad (abiertas o a punto de abrir), con su extracto y lo que dicen las bases. */
   ayudasParaSolicitar?: () => AyudaParaSolicitar[];
+  /** Una convocatoria cualquiera, preparada para analizarla y pedirla. */
+  ayudaParaSolicitar?: (id: string) => AyudaParaSolicitar | null;
   /** Ayudas útiles registradas desde una fecha. */
   ayudasNuevas: (desde: string) => Convocatoria[];
   resumida: (c: Convocatoria) => unknown;
@@ -668,7 +670,24 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     '/ayudas-entidad',
     ruta(async (_q, _r, u, c) => {
       const catalogo = await c.espectaculos(u.id);
-      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => {
+      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => vistaAyuda(x, catalogo));
+      const orden = { si: 0, quiza: 1, no: 2 } as const;
+      // Primero las abiertas; dentro, por veredicto y por fecha de cierre.
+      const abierta = (x: (typeof items)[number]) => (x.plazo.estado === 'abierta' || x.plazo.estado === 'proxima' ? 0 : 1);
+      items.sort((a, b) => abierta(a) - abierta(b) || orden[a.analisis.veredicto] - orden[b.analisis.veredicto] || (a.plazo.dias ?? 9999) - (b.plazo.dias ?? 9999));
+      return { items };
+    }),
+  );
+  /** El análisis de una convocatoria cualquiera (para su ficha). */
+  r.get(
+    '/ayudas-entidad/:id',
+    ruta(async (q, _r, u, c) => {
+      const x = ctx.ayudaParaSolicitar?.(String(q.params.id));
+      if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
+      return vistaAyuda(x, await c.espectaculos(u.id));
+    }),
+  );
+  function vistaAyuda(x: AyudaParaSolicitar, catalogo: Espectaculo[]) {
         const cv = x.convocatoria;
         return {
           id: cv.id,
@@ -684,20 +703,13 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
           urlBases: cv.urlBases,
           analisis: analizarAyuda(cv, x.accion, x.textos, catalogo, ARSVIA),
         };
-      });
-      const orden = { si: 0, quiza: 1, no: 2 } as const;
-      // Primero las abiertas; dentro, por veredicto y por fecha de cierre.
-      const abierta = (x: (typeof items)[number]) => (x.plazo.estado === 'abierta' || x.plazo.estado === 'proxima' ? 0 : 1);
-      items.sort((a, b) => abierta(a) - abierta(b) || orden[a.analisis.veredicto] - orden[b.analisis.veredicto] || (a.plazo.dias ?? 9999) - (b.plazo.dias ?? 9999));
-      return { items };
-    }),
-  );
+  }
   /** La carpeta de la solicitud de una ayuda: carta, memoria, presupuesto y cómo presentarla (para revisar). */
   r.get(
     '/ayudas-entidad/:id/solicitud',
     ruta(async (q, _r, u, c) => {
-      const x = (ctx.ayudasParaSolicitar?.() ?? []).find((y) => y.convocatoria.id === q.params.id);
-      if (!x) throw new ErrorCrm('Esa ayuda ya no está abierta', 404);
+      const x = ctx.ayudaParaSolicitar?.(String(q.params.id));
+      if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
       const [catalogo, a] = await Promise.all([c.espectaculos(u.id), c.ajustes(u.id)]);
       const pedidas = typeof q.query.producciones === 'string' ? q.query.producciones.split(',') : [];
       const producciones = catalogo.filter((e) => pedidas.includes(e.id));

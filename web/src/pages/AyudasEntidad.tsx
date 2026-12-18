@@ -1,5 +1,6 @@
 // Ayudas para pedir: las subvenciones que podría pedir la entidad, con el análisis automático («sí», «quizá» o «no»
-// con el motivo), lo que cubrirían de cada producción y la carpeta de la solicitud preparada para revisar.
+// con el motivo), las producciones que se proponen y la carpeta de la solicitud preparada para revisar (también desde
+// la ficha de cada convocatoria).
 import { useEffect, useState } from 'react';
 import { type AyudaEntidad, crm, type Solicitud } from '../crm';
 import { enlace } from '../ruta';
@@ -11,7 +12,62 @@ const VEREDICTO = { si: ['Sí', 'tono-verde'], quiza: ['Quizá', 'tono-ambar'], 
 const abierta = (a: AyudaEntidad) => a.plazo.estado === 'abierta' || a.plazo.estado === 'proxima';
 const mes = (aaaamm: string) => new Date(`${aaaamm}-01T00:00:00Z`).toLocaleDateString('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** Un texto de la carpeta, con su botón de copiar. */
+/** El texto sin las marcas de formato (para copiarlo y pegarlo en un formulario). */
+const sinMarcas = (t: string) => t.replace(/^#{1,3}\s+/gm, '').replace(/^- /gm, '• ');
+
+/** El texto de la solicitud con su formato: títulos («# », «## », «### »), viñetas («- ») y párrafos. */
+function ConFormato({ texto }: { texto: string }) {
+  const bloques = texto.split(/\n\s*\n/).filter((b) => b.trim());
+  return (
+    <div className="texto-solicitud">
+      {bloques.map((b, i) => {
+        if (/^# /.test(b)) return <h3 key={i}>{b.slice(2)}</h3>;
+        if (/^## /.test(b)) return <h4 key={i}>{b.slice(3)}</h4>;
+        if (/^### /.test(b)) return <h5 key={i}>{b.slice(4)}</h5>;
+        const lineas = b.split('\n');
+        if (lineas.every((l) => /^-\s/.test(l) || /^\s{2}/.test(l)))
+          return (
+            <ul key={i}>
+              {lineas
+                .filter((l) => /^-\s/.test(l))
+                .map((l, j) => (
+                  <li key={j}>{l.slice(2)}</li>
+                ))}
+            </ul>
+          );
+        return (
+          <p key={i}>
+            {lineas.map((l, j) => (
+              <span key={j}>
+                {j > 0 && <br />}
+                {l}
+              </span>
+            ))}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Lo mismo en HTML sencillo, para el documento de Word. */
+function aHtml(texto: string): string {
+  const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+  return texto
+    .split(/\n\s*\n/)
+    .filter((b) => b.trim())
+    .map((b) => {
+      if (/^# /.test(b)) return `<h1>${esc(b.slice(2))}</h1>`;
+      if (/^## /.test(b)) return `<h2>${esc(b.slice(3))}</h2>`;
+      if (/^### /.test(b)) return `<h3>${esc(b.slice(4))}</h3>`;
+      const lineas = b.split('\n');
+      if (lineas.every((l) => /^-\s/.test(l) || /^\s{2}/.test(l))) return `<ul>${lineas.filter((l) => /^-\s/.test(l)).map((l) => `<li>${esc(l.slice(2))}</li>`).join('')}</ul>`;
+      return `<p>${lineas.map(esc).join('<br>')}</p>`;
+    })
+    .join('\n');
+}
+
+/** Un texto de la carpeta, con su formato y el botón de copiar. */
 function Bloque({ titulo, texto }: { titulo: string; texto: string }) {
   const [copiado, setCopiado] = useState(false);
   return (
@@ -22,23 +78,23 @@ function Bloque({ titulo, texto }: { titulo: string; texto: string }) {
           type="button"
           className="accion"
           onClick={() =>
-            void navigator.clipboard.writeText(texto).then(() => {
+            void navigator.clipboard.writeText(sinMarcas(texto)).then(() => {
               setCopiado(true);
               setTimeout(() => setCopiado(false), 1500);
             })
           }
         >
-          {copiado ? 'Copiado' : 'Copiar'}
+          {copiado ? 'Copiado' : 'Copiar el texto'}
         </button>
       </div>
-      <pre className="texto-solicitud">{texto}</pre>
+      <ConFormato texto={texto} />
     </section>
   );
 }
 
-/** La carpeta: elegir las producciones y ver la carta, la memoria, el presupuesto y cómo presentarla. */
+/** La carpeta: las producciones (las propuestas ya marcadas) y la carta, la memoria, el presupuesto y cómo presentarla. */
 function Carpeta({ a }: { a: AyudaEntidad }) {
-  const [elegidas, setElegidas] = useState<string[]>(a.analisis.producciones.slice(0, 1).map((p) => p.id));
+  const [elegidas, setElegidas] = useState<string[]>(a.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id));
   const [idioma, setIdioma] = useState<'es' | 'ca' | undefined>(undefined);
   const [s, setS] = useState<Solicitud | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,31 +105,42 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
       (e: Error) => setError(e.message),
     );
   }, [a.id, elegidas.join(','), idioma]);
-  const descargar = () => {
+  const word = () => {
     if (!s) return;
-    const todo = [s.carta, s.memoria, s.presupuesto, s.presentacion].join('\n\n\n');
-    const url = URL.createObjectURL(new Blob([todo], { type: 'text/plain;charset=utf-8' }));
+    const titulos = s.idioma === 'ca' ? ['Carta de presentació', 'Memòria', 'Pressupost', 'Com presentar-la'] : ['Carta de presentación', 'Memoria', 'Presupuesto', 'Cómo presentarla'];
+    const partes = [s.carta, s.memoria, s.presupuesto, s.presentacion].map((t, i) => (i === 0 ? `<h1>${titulos[0]}</h1>` : '') + aHtml(t));
+    const html = `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.4}h1{font-size:16pt}h2{font-size:13pt}h3{font-size:11.5pt}</style></head><body>${partes.join('<br style="page-break-before:always">')}</body></html>`;
+    const url = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
     const enl = document.createElement('a');
     enl.href = url;
-    enl.download = `solicitud-${a.codigoBdns}.txt`;
+    enl.download = `solicitud-${a.codigoBdns}.doc`;
     enl.click();
     URL.revokeObjectURL(url);
   };
   return (
     <div className="carpeta-solicitud">
-      <h4>Producciones de la solicitud</h4>
-      {!a.analisis.producciones.length && <p className="ayuda">Ninguna producción del catálogo tiene precio o estilo que encaje: revisa las fichas del Catálogo.</p>}
+      <h4>1. Producciones que se presentan</h4>
+      {!a.analisis.producciones.length ? (
+        <p className="ayuda">Ninguna producción del catálogo tiene precio y estilo que encajen: revisa las fichas del Catálogo.</p>
+      ) : (
+        <p className="ayuda">Marcadas, las que la app propone (el motivo, al lado). Puedes cambiarlas: la carta, la memoria y el presupuesto se rehacen solos.</p>
+      )}
       <div className="producciones-ayuda">
         {a.analisis.producciones.map((p) => (
           <label key={p.id} className="casilla">
             <input type="checkbox" checked={elegidas.includes(p.id)} onChange={() => setElegidas((xs) => (xs.includes(p.id) ? xs.filter((x) => x !== p.id) : [...xs, p.id]))} />
-            {p.nombre} · caché {euros(p.precio)}
-            {p.cubre != null && <span className="ayuda"> · cubriría hasta {euros(p.cubre)}</span>}
+            <span>
+              <strong>{p.nombre}</strong> · caché {euros(p.precio)}
+              {p.recomendada && <span className="etiqueta-propuesta"> Propuesta</span>}
+              <br />
+              <span className="ayuda">{p.motivo}</span>
+            </span>
           </label>
         ))}
       </div>
       {s && (
         <>
+          <h4>2. Revisa los textos y completa lo que está entre [corchetes]</h4>
           <div className="barra-herramientas">
             <div className="segmentado segmentado-corto" role="tablist" aria-label="Idioma">
               {(
@@ -89,20 +156,20 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
             </div>
             <span className="ayuda">
               Presupuesto {euros(s.coste)}
-              {s.importe != null ? ` · se piden ${euros(s.importe)}` : ' · importe por decidir (las bases no lo dicen claro)'}
+              {s.importe != null ? ` · se piden ${euros(s.importe)}` : ' · el importe a pedir lo decides tú (las bases no lo dicen claro)'}
             </span>
-            <button type="button" className="accion" onClick={descargar}>
-              Descargar todo (.txt)
+            <button type="button" className="boton" onClick={word}>
+              Descargar en Word
             </button>
           </div>
           <p className="llamada">
-            Es un borrador para revisar: lo que está entre [corchetes] hay que completarlo, y conviene adaptar los objetivos y la memoria a lo que pide cada convocatoria. La app no envía nada: se
-            presenta en la sede electrónica, normalmente con el certificado digital.
+            Es un borrador hecho con lo que ya hay en la app (fichas de las producciones, datos de la convocatoria): adapta los objetivos y la memoria a lo que pide cada convocatoria.
+            Después, <strong>3. preséntala</strong> en la sede electrónica (lo explica el último apartado). La app no envía nada.
           </p>
-          <Bloque titulo="Carta de presentación" texto={s.carta} />
-          <Bloque titulo="Memoria del proyecto" texto={s.memoria} />
-          <Bloque titulo="Presupuesto" texto={s.presupuesto} />
-          <Bloque titulo="Cómo presentarla" texto={s.presentacion} />
+          <Bloque titulo={s.idioma === 'ca' ? 'Carta de presentació' : 'Carta de presentación'} texto={s.carta} />
+          <Bloque titulo={s.idioma === 'ca' ? 'Memòria del projecte' : 'Memoria del proyecto'} texto={s.memoria} />
+          <Bloque titulo={s.idioma === 'ca' ? 'Pressupost' : 'Presupuesto'} texto={s.presupuesto} />
+          <Bloque titulo={s.idioma === 'ca' ? 'Com presentar-la' : 'Cómo presentarla'} texto={s.presentacion} />
         </>
       )}
       {error && <p className="error">{error}</p>}
@@ -110,20 +177,27 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
   );
 }
 
-function Tarjeta({ a }: { a: AyudaEntidad }) {
+/** El análisis de una ayuda y el botón para preparar su solicitud (en la lista y en la ficha de la convocatoria). */
+export function AnalisisAyuda({ a, conTitulo = true }: { a: AyudaEntidad; conTitulo?: boolean }) {
   const [abiertaCarpeta, setAbiertaCarpeta] = useState(false);
   const [nombre, tono] = VEREDICTO[a.analisis.veredicto];
   return (
-    <li className="bloque tarjeta-ayuda">
+    <>
       <div className="cabecera-ayuda">
         <span className={`sigla ${tono}`}>{nombre}</span>
         <div>
-          <h3>
-            <a href={enlace('convocatoria', a.id)}>{a.titulo}</a>
-          </h3>
-          <p className="ayuda">
-            {a.organo} · {a.ambito}
-          </p>
+          {conTitulo ? (
+            <>
+              <h3>
+                <a href={enlace('convocatoria', a.id)}>{a.titulo}</a>
+              </h3>
+              <p className="ayuda">
+                {a.organo} · {a.ambito}
+              </p>
+            </>
+          ) : (
+            <h3>{a.analisis.veredicto === 'si' ? 'Os sirve' : a.analisis.veredicto === 'quiza' ? 'Puede serviros: hay algo que comprobar' : 'No os sirve'}</h3>
+          )}
         </div>
       </div>
       <p>
@@ -131,7 +205,7 @@ function Tarjeta({ a }: { a: AyudaEntidad }) {
         {!abierta(a) && a.proxima && <span className="ayuda"> · Próxima edición prevista: {mes(a.proxima)} (estimación por los años anteriores)</span>}
       </p>
       {a.analisis.descarte ? (
-        <p className="ayuda">No sirve: {a.analisis.descarte}</p>
+        <p className="ayuda">Motivo: {a.analisis.descarte}</p>
       ) : (
         <>
           {a.analisis.aFavor.length > 0 && (
@@ -149,19 +223,35 @@ function Tarjeta({ a }: { a: AyudaEntidad }) {
             </ul>
           )}
           <p>
-            {a.urlBases && (
-              <a href={a.urlBases} target="_blank" rel="noreferrer">
-                Bases
-              </a>
-            )}{' '}
             <button type="button" className="boton" onClick={() => setAbiertaCarpeta((x) => !x)}>
               {abiertaCarpeta ? 'Cerrar la solicitud' : 'Preparar la solicitud'}
-            </button>
+            </button>{' '}
+            {a.urlBases && (
+              <a href={a.urlBases} target="_blank" rel="noreferrer">
+                Leer las bases
+              </a>
+            )}
           </p>
           {abiertaCarpeta && <Carpeta a={a} />}
         </>
       )}
-    </li>
+    </>
+  );
+}
+
+/** En la ficha de una convocatoria: «¿Os sirve?» y la solicitud. */
+export function AnalisisEnFicha({ id }: { id: string }) {
+  const usuario = useCuenta().cuenta?.usuario;
+  const [a, setA] = useState<AyudaEntidad | null>(null);
+  useEffect(() => {
+    if (usuario) crm.ayudaEntidad(id).then(setA, () => setA(null));
+  }, [usuario?.email, id]);
+  if (!usuario || !a) return null;
+  return (
+    <section className="bloque tarjeta-ayuda">
+      <p className="ayuda">¿La puede pedir ArsVia? Revisión automática del extracto y las bases:</p>
+      <AnalisisAyuda a={a} conTitulo={false} />
+    </section>
   );
 }
 
@@ -185,11 +275,21 @@ export function AyudasEntidad() {
   const visibles = grupos[filtro];
   return (
     <div className="ayudas-entidad">
-      <p className="ayuda">
-        Revisadas automáticamente para ArsVia (asociación sin ánimo de lucro, Sitges): quién puede pedirla, territorio (también fuera de Cataluña si no exige tener la sede allí), qué financia,
-        estilo e importe. «Sí» = encaja y no queda nada importante por mirar; «Quizá» = encaja, pero hay algo que comprobar en las bases. Es una lectura automática del extracto y las bases:
-        puede equivocarse, por eso cada motivo se puede comprobar.
-      </p>
+      <section className="bloque como-funciona">
+        <h3>Cómo funciona</h3>
+        <ol>
+          <li>
+            La app revisa cada subvención para ArsVia (asociación sin ánimo de lucro, Sitges): si admite asociaciones, el territorio (también fuera de Cataluña, si no exige tener la sede
+            allí), qué financia, el estilo y el importe. <strong>Sí</strong> = encaja; <strong>Quizá</strong> = encaja, pero hay algo que comprobar en las bases (lo dice con un «?»).
+          </li>
+          <li>
+            En las que interesan, <strong>Preparar la solicitud</strong>: propone las producciones y escribe la carta, la memoria y el presupuesto. Se revisan, se completa lo que está entre
+            [corchetes] y se descarga en Word.
+          </li>
+          <li>Se presenta en la sede electrónica del organismo (la app no envía nada).</li>
+        </ol>
+        <p className="ayuda">Es una lectura automática del extracto y las bases: puede equivocarse, por eso enseña siempre el motivo.</p>
+      </section>
       <div className="segmentado" role="tablist" aria-label="Qué ayudas ver">
         {(
           [
@@ -212,7 +312,9 @@ export function AyudasEntidad() {
       )}
       <ul className="lista-ayudas-entidad">
         {visibles.map((a) => (
-          <Tarjeta key={a.id} a={a} />
+          <li key={a.id} className="bloque tarjeta-ayuda">
+            <AnalisisAyuda a={a} />
+          </li>
         ))}
       </ul>
     </div>

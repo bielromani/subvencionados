@@ -427,8 +427,12 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
       const otra = porSerie.get(clave);
       if (!otra || (c.fechaPublicacion ?? '') > (otra.fechaPublicacion ?? '')) porSerie.set(clave, c);
     }
-    const items = [...porSerie.values()]
-      .map((c) => {
+    const items = [...porSerie.values()].map(paraSolicitarDe);
+    paraSolicitar = { dia, items };
+    return items;
+  };
+  /** Lo que hace falta para analizar una convocatoria y preparar su solicitud: extracto, bases y ficha. */
+  function paraSolicitarDe(c: Convocatoria): AyudaParaSolicitar {
         const ficha = opciones.fichas?.leer(c.codigoBdns) ?? null;
         const basica = fichaBasica(c.anuncios, ficha ? [] : documentosConTexto(c, (a) => opciones.leerTexto?.(a) ?? null));
         const apartado = (tipo: string) => basica.extracto?.apartados.filter((a) => a.tipo === tipo).map((a) => a.texto).join('\n') ?? '';
@@ -444,12 +448,14 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
           documentacion: d?.documentacion.map((x) => x.texto) ?? [],
           criterios: d?.criterios.map((x) => (x.puntosMaximos != null ? `${x.criterio} (hasta ${x.puntosMaximos} puntos)` : x.criterio)) ?? [],
         };
-      });
-    paraSolicitar = { dia, items };
-    return items;
-  };
+  }
   const ctxCrm: ContextoCrm = {
         ayudasParaSolicitar,
+        // Cualquier convocatoria (también desde su ficha, aunque no esté en la lista de «Ayudas para pedir»).
+        ayudaParaSolicitar: (id) => {
+          const c = repo.obtenerConvocatoria(id);
+          return c ? (paraSolicitar?.items.find((x) => x.convocatoria.id === id) ?? paraSolicitarDe(c)) : null;
+        },
         programador: (id) => dir().programadores.find((p) => p.id === id) ?? festivalComoCliente(id),
         contactoFestival: (id) => {
           const f = dir().festivales.find((x) => x.id === id);
