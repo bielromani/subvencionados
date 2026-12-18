@@ -105,7 +105,7 @@ export async function leerConIa(
 
 ${ESTILO}
 
-No copies datos personales de las bases (nombres de quien firma, DNI, teléfonos o correos de personas).`;
+No copies datos personales que aparezcan en las bases (nombres de quien firma la resolución, DNI, teléfonos o correos de personas). La firma de la carta sí: es la de la entidad solicitante, la que se da en «FIRMA DE LA CARTA»; cópiala tal cual, con su nombre.`;
   const estado =
     datos.estado && !datos.estado.abierta
       ? `EDICIÓN ANTERIOR: esta convocatoria ya cerró. Se repite cada año${datos.estado.proxima ? ` y la próxima edición se espera hacia ${datos.estado.proxima}` : ''}. Juzga si la entidad podría pedir la PRÓXIMA edición suponiendo unas bases parecidas: quién puede pedirla, sede o domicilio, objeto, estilo e importes. No la descartes porque el plazo o el periodo de ejecución de esta edición ya hayan pasado, ni porque las producciones estén disponibles en años posteriores: la próxima edición será de un año posterior. Redacta la memoria para la próxima edición, con las fechas entre [corchetes]. En los avisos, di que hay que comprobar las bases nuevas cuando se publiquen.`

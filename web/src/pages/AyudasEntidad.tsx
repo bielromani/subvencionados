@@ -134,11 +134,11 @@ function ConIa({ a, elegidas, idioma, idiomaPorDefecto }: { a: AyudaEntidad; ele
   const [nombre, tono] = r ? VEREDICTO[r.veredicto] : ['', ''];
   return (
     <section className="bloque con-ia">
-      <h3>Con IA: leer las bases enteras y redactar la solicitud adaptada</h3>
-      <p className="ayuda">
+      <h3>{l ? 'Solicitud redactada con IA (leyendo las bases)' : 'Con IA: leer las bases enteras y redactar la solicitud adaptada'}</h3>
+      {!l && <p className="ayuda">
         Claude Haiku 5.5 lee las bases completas, dice si os sirve y escribe la memoria (con un apartado por criterio de valoración) y la carta al estilo de vuestras memorias. Cuesta unos
         céntimos por lectura (se enseña lo que ha costado) y se guarda: volver a abrirla no cuesta nada.
-      </p>
+      </p>}
       {!l && (
         <button type="button" className="boton" disabled={leyendo || !elegidas.length} onClick={() => void leer()}>
           {leyendo ? 'Leyendo las bases… (hasta un minuto)' : 'Leer las bases y redactar con IA'}
@@ -188,6 +188,18 @@ function ConIa({ a, elegidas, idioma, idiomaPorDefecto }: { a: AyudaEntidad; ele
   );
 }
 
+/** Con `plegado`, el contenido queda dentro de un desplegable; si no, se muestra tal cual. */
+function Plegable({ plegado, resumen, children }: { plegado: boolean; resumen: string; children: React.ReactNode }) {
+  return plegado ? (
+    <details className="borrador-basico">
+      <summary>{resumen}</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  );
+}
+
 /** La carpeta: las producciones (las propuestas ya marcadas) y la carta, la memoria, el presupuesto y cómo presentarla. */
 function Carpeta({ a }: { a: AyudaEntidad }) {
   const [elegidas, setElegidas] = useState<string[]>(a.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id));
@@ -198,6 +210,8 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
   useEffect(() => {
     crm.ajustes().then((r) => setIa(!!r.iaConectada), () => setIa(false));
   }, []);
+  // Ya preparada con IA: lo primero es esa solicitud; el borrador básico queda plegado debajo.
+  const conIa = ia && !!a.preparadaIa;
   useEffect(() => {
     if (!elegidas.length) return setS(null);
     crm.solicitud(a.id, elegidas, idioma).then(
@@ -262,6 +276,8 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
               Descargar en Word
             </button>
           </div>
+          {conIa && <ConIa a={a} elegidas={elegidas} idioma={idioma ?? s.idioma} idiomaPorDefecto={idioma === undefined} />}
+          <Plegable plegado={conIa} resumen="Borrador básico sin IA (carta, memoria, presupuesto y cómo presentarla)">
           <p className="llamada">
             Es un borrador hecho con lo que ya hay en la app (fichas de las producciones, datos de la convocatoria): adapta los objetivos y la memoria a lo que pide cada convocatoria.
             Después, <strong>3. preséntala</strong> en la sede electrónica (lo explica el último apartado). La app no envía nada.
@@ -270,7 +286,8 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
           <Bloque titulo={s.idioma === 'ca' ? 'Memòria del projecte' : 'Memoria del proyecto'} texto={s.memoria} />
           <Bloque titulo={s.idioma === 'ca' ? 'Pressupost' : 'Presupuesto'} texto={s.presupuesto} />
           <Bloque titulo={s.idioma === 'ca' ? 'Com presentar-la' : 'Cómo presentarla'} texto={s.presentacion} />
-          {ia && <ConIa a={a} elegidas={elegidas} idioma={idioma ?? s.idioma} idiomaPorDefecto={idioma === undefined} />}
+          </Plegable>
+          {ia && !conIa && <ConIa a={a} elegidas={elegidas} idioma={idioma ?? s.idioma} idiomaPorDefecto={idioma === undefined} />}
         </>
       )}
       {error && <p className="error">{error}</p>}

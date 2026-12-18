@@ -141,7 +141,7 @@ export function PanelTrabajo() {
         accion: { texto: 'Revisar', href: `#/convocatoria/${encodeURIComponent(x.id)}` },
       }),
     ),
-    ...(p.solicitudes ?? []).map(
+    ...unaPorAyuda(p.solicitudes ?? [], new Set((p.preparadasIa ?? []).map((x) => x.id))).map(
       (f, _i, _xs, t = f.ayuda.titulo.length > 90 ? `${f.ayuda.titulo.slice(0, 88).replace(/\s+\S*$/, '')}…` : f.ayuda.titulo): Tarea => ({
         clave: `${f.tipo}-${f.ayuda.id}-${f.fecha}`,
         tono: f.tipo === 'cierra' ? 'ambar' : 'azul',
@@ -409,4 +409,15 @@ export function PanelTrabajo() {
       )}
     </div>
   );
+}
+
+/** Una sola tarea por convocatoria (la del cierre si la hay, si no la primera fecha); las ya preparadas con IA ya tienen la suya, salvo el cierre. */
+function unaPorAyuda<T extends { tipo: string; fecha: string; ayuda: { id: string } }>(fechas: T[], preparadas: Set<string>): T[] {
+  const por = new Map<string, T>();
+  for (const f of [...fechas].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
+    if (preparadas.has(f.ayuda.id) && f.tipo !== 'cierra') continue;
+    const ya = por.get(f.ayuda.id);
+    if (!ya || (f.tipo === 'cierra' && ya.tipo !== 'cierra')) por.set(f.ayuda.id, f);
+  }
+  return [...por.values()];
 }

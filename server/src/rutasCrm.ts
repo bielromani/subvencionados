@@ -81,7 +81,7 @@ export interface ContextoCrm {
 }
 
 /** Sube al cambiar lo que se pide a la IA: las lecturas guardadas con otra versión no se reutilizan. */
-const VERSION_IA = 2;
+const VERSION_IA = 3;
 const texto = (x: unknown, max = 2000) => (typeof x === 'string' ? x.slice(0, max) : '');
 const ids = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string' && /^[\w-]{1,60}$/.test(y)).slice(0, 30) : []);
 const numero = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);

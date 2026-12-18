@@ -5787,3 +5787,12 @@ kbd {
 .lectura-ia.veredicto-quiza {
   border-left-color: #b26a00;
 }
+
+.borrador-basico {
+  margin-top: 1rem;
+}
+.borrador-basico > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}

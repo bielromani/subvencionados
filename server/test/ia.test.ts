@@ -69,7 +69,7 @@ describe('ediciones anteriores y veredicto de la IA', () => {
   });
   it('si la IA dice que no, manda: pasa a descartada con su motivo y sin fechas', async () => {
     const { conVeredictoIa } = await import('../src/rutasCrm.js');
-    const v = { analisis: { veredicto: 'quiza', descarte: null, aFavor: [], dudas: [], producciones: [] }, fechas: [{ fecha: '2027-03-01' }] } as never;
+    const v = { analisis: { veredicto: 'quiza', descarte: null, aFavor: [], dudas: [], producciones: [] }, fechas: [{ fecha: '2027-03-01' }] } as unknown as Parameters<typeof conVeredictoIa>[0];
     const r = conVeredictoIa(v, { veredicto: 'no', motivo: 'Exige sede en Zaragoza.', creado: new Date('2026-12-18') });
     expect(r.analisis.veredicto).toBe('no');
     expect(r.analisis.descarte).toContain('Exige sede en Zaragoza.');
