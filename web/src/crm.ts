@@ -447,6 +447,8 @@ export const crm = {
     pedir<{ mensaje: Mensaje; entidad: Entidad }>(`/propuestas/${id}/aceptar`, 'POST', c),
   descartarAlerta: (entidad: string, ref: string) => pedir('/alertas/descartar', 'POST', { entidad, ref }),
   hecho: (id: string, hecho = true) => pedir(`/historial/${id}/hecho`, 'POST', { hecho }),
+  posponer: (id: string, dias: number) => pedir(`/historial/${id}/posponer`, 'POST', { dias }),
+  descartarTarea: (id: string) => pedir(`/historial/${id}/descartar`, 'POST', {}),
   crearOportunidad: (o: { entidad: string; tipo: TipoOportunidad; titulo: string; ref?: string | null; espectaculos: string[]; certeza?: Certeza; notas?: string }) =>
     pedir<Oportunidad>('/oportunidades', 'POST', o),
   actualizarOportunidad: (id: string, c: Partial<Pick<Oportunidad, 'certeza' | 'enlaceConfirmacion' | 'espectaculos' | 'estado' | 'notas'>>) => pedir<Oportunidad>(`/oportunidades/${id}`, 'PUT', c),

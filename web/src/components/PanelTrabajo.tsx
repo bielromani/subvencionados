@@ -31,6 +31,10 @@ interface Tarea {
   detalle: string;
   cuando: string;
   accion: { texto: string; href?: string; alPulsar?: () => void };
+  /** Botones secundarios (abrir la ficha, descartar...). */
+  otras?: { texto: string; href?: string; alPulsar?: () => void }[];
+  /** Ofrecer «Posponer» (mañana, 3 días, una semana). */
+  posponer?: (dias: number) => void;
 }
 
 /** Lista de puesta en marcha: visible hasta que el catálogo, las cartas y la firma están listos. */
@@ -95,6 +99,10 @@ export function PanelTrabajo() {
   if (!p) return <p className="ayuda">Cargando tu panel…</p>;
 
   const hecho = (id: string) => () => void crm.hecho(id).then(cargar);
+  const posponer = (id: string) => (dias: number) => void crm.posponer(id, dias).then(cargar);
+  const descartar = (id: string, que: string) => () => {
+    if (window.confirm(`¿Descartar ${que}? Deja de salir aquí y queda anotado en la ficha.`)) void crm.descartarTarea(id).then(cargar);
+  };
   const tareas: Tarea[] = [
     ...p.respuestas.map(
       (x): Tarea => ({
@@ -104,7 +112,9 @@ export function PanelTrabajo() {
         titulo: `${x.tipo === 'respuesta' ? 'Contestar a' : NOMBRE_HISTORIAL[x.tipo] + ':'} ${x.entidadDatos.nombre}`,
         detalle: x.texto || NOMBRE_HISTORIAL[x.tipo],
         cuando: relativo(x.fecha),
-        accion: { texto: 'Abrir ficha', href: enlaceEntidad(x) },
+        // Si contesta desde su correo, la app lo detecta en Enviados; si no, se marca aquí.
+        accion: x.tipo === 'respuesta' ? { texto: 'Ya he contestado', alPulsar: hecho(x.id) } : { texto: 'Hecho', alPulsar: hecho(x.id) },
+        otras: [{ texto: 'Abrir ficha', href: enlaceEntidad(x) }],
       }),
     ),
     ...p.llamar.map(
@@ -116,6 +126,8 @@ export function PanelTrabajo() {
         detalle: [x.texto, x.entidadDatos.persona, x.entidadDatos.telefono].filter(Boolean).join(' · ') || NOMBRE_HISTORIAL[x.tipo],
         cuando: relativo(x.vence ?? x.fecha),
         accion: { texto: 'Hecho', alPulsar: hecho(x.id) },
+        posponer: posponer(x.id),
+        otras: [{ texto: 'Descartar', alPulsar: descartar(x.id, 'esta llamada') }],
       }),
     ),
     ...(p.propuestas > 0
@@ -236,15 +248,36 @@ export function PanelTrabajo() {
                     <span>{t.detalle}</span>
                   </span>
                   <span className="tarea-cuando">{t.cuando}</span>
-                  {t.accion.href ? (
-                    <a className="accion" href={t.accion.href}>
-                      {t.accion.texto}
-                    </a>
-                  ) : (
-                    <button type="button" className="accion" onClick={t.accion.alPulsar}>
-                      {t.accion.texto}
-                    </button>
-                  )}
+                  <span className="tarea-acciones">
+                    {[t.accion, ...(t.otras ?? [])].map((a, i) =>
+                      a.href ? (
+                        <a key={i} className="accion" href={a.href}>
+                          {a.texto}
+                        </a>
+                      ) : (
+                        <button key={i} type="button" className="accion" onClick={a.alPulsar}>
+                          {a.texto}
+                        </button>
+                      ),
+                    )}
+                    {t.posponer && (
+                      <select
+                        className="accion"
+                        value=""
+                        aria-label="Posponer"
+                        onChange={(e) => {
+                          const d = Number(e.target.value);
+                          if (d) t.posponer!(d);
+                        }}
+                      >
+                        <option value="">Posponer…</option>
+                        <option value="1">A mañana</option>
+                        <option value="3">3 días</option>
+                        <option value="7">Una semana</option>
+                        <option value="14">Dos semanas</option>
+                      </select>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

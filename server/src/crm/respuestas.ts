@@ -109,3 +109,54 @@ export async function leerBuzon(c: ConfigImap, desde: Date, maximo = 300): Promi
   }
   return fuera;
 }
+
+/** Un correo que ha enviado el usuario desde su buzón (carpeta de enviados). */
+export interface CorreoEnviado {
+  para: string[];
+  fecha: Date;
+}
+
+/** Una respuesta de un sitio que está pendiente de contestar. */
+export interface RespuestaPendiente {
+  id: string;
+  email: string | null;
+  /** Cuándo se anotó la respuesta: solo cuenta lo enviado después (con un margen por el retraso en detectarla). */
+  desde: Date;
+}
+
+/** Las respuestas pendientes que el usuario ya ha contestado desde su correo (misma dirección o mismo dominio, si no es gratuito). */
+export function detectarContestadas(enviados: CorreoEnviado[], pendientes: RespuestaPendiente[]): { id: string; fecha: Date }[] {
+  const fuera: { id: string; fecha: Date }[] = [];
+  for (const p of pendientes) {
+    const d = p.email?.toLowerCase().trim();
+    if (!d || !d.includes('@')) continue;
+    const desde = new Date(p.desde.getTime() - 2 * 3_600_000);
+    const e = enviados.find(
+      (c) => c.fecha >= desde && c.para.some((x) => x.toLowerCase() === d || (!GRATUITOS.test(dominio(d)) && dominio(d) !== '' && dominio(x) === dominio(d))),
+    );
+    if (e) fuera.push({ id: p.id, fecha: e.fecha });
+  }
+  return fuera;
+}
+
+/** Lee (sin tocar nada) lo enviado desde una fecha, en la carpeta de enviados del buzón (en Gmail, «Enviados»). */
+export async function leerEnviados(c: ConfigImap, desde: Date, maximo = 300): Promise<CorreoEnviado[]> {
+  const cliente = new ImapFlow({ host: c.host, port: c.puerto, secure: c.puerto === 993, auth: { user: c.usuario, pass: c.clave }, logger: false });
+  await cliente.connect();
+  const fuera: CorreoEnviado[] = [];
+  try {
+    const carpeta = (await cliente.list()).find((m) => m.specialUse === '\\Sent');
+    if (!carpeta) return fuera;
+    await cliente.mailboxOpen(carpeta.path, { readOnly: true });
+    const uids = ((await cliente.search({ since: desde }, { uid: true })) || []).slice(-maximo);
+    if (uids.length) {
+      for await (const m of cliente.fetch(uids, { envelope: true, internalDate: true }, { uid: true })) {
+        const para = [...(m.envelope?.to ?? []), ...(m.envelope?.cc ?? [])].map((x) => x.address).filter((x): x is string => !!x);
+        if (para.length) fuera.push({ para, fecha: new Date(m.internalDate ?? m.envelope?.date ?? Date.now()) });
+      }
+    }
+  } finally {
+    await cliente.logout().catch(() => undefined);
+  }
+  return fuera;
+}

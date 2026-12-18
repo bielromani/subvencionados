@@ -517,6 +517,8 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
   );
 
   r.post('/historial/:id/hecho', ruta(async (req, _r, u, c) => c.marcarHecho(u.id, String(req.params.id), req.body?.hecho !== false)));
+  r.post('/historial/:id/posponer', ruta(async (req, _r, u, c) => c.posponer(u.id, String(req.params.id), Number(req.body?.dias) || 1)));
+  r.post('/historial/:id/descartar', ruta(async (req, _r, u, c) => c.descartarTarea(u.id, String(req.params.id))));
 
   // ---------- Oportunidades y secuencias ----------
 

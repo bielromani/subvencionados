@@ -33,7 +33,7 @@ import { documentosConTexto } from './ficha/fichas.js';
 import { ESTILOS, type Convocatoria, type Perfil } from './tipos.js';
 import { type AjustesCrm, cupoDiario } from './crm/tipos.js';
 import { puedeEntrar } from './acceso.js';
-import { configImapDesdeEntorno, detectarRespuestas, leerBuzon } from './crm/respuestas.js';
+import { configImapDesdeEntorno, detectarContestadas, detectarRespuestas, leerBuzon, leerEnviados } from './crm/respuestas.js';
 
 const lista = (valor: unknown): string[] =>
   typeof valor === 'string' && valor ? valor.split(',').map((x) => x.trim()).filter(Boolean) : [];
@@ -923,7 +923,7 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
   });
 
   /** Lee el buzón configurado (IMAP) y anota las respuestas de los sitios en seguimiento. */
-  async function leerRespuestas(): Promise<{ anotadas: number } | { error: string } | null> {
+  async function leerRespuestas(): Promise<{ anotadas: number; contestadas: number } | { error: string } | null> {
     const imap = configImapDesdeEntorno();
     if (!crm || !imap) return null;
     try {
@@ -937,7 +937,26 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
           anotadas++;
         }
       }
-      return { anotadas };
+      // Las respuestas que el usuario ya ha contestado desde su correo dejan de salir en «Para hoy».
+      let contestadas = 0;
+      const pendientes = (await Promise.all(usuarios.map(async (u) => ({ u, rs: (await crm.respuestas(u)).filter((r) => r.tipo === 'respuesta') })))).filter((x) => x.rs.length);
+      if (pendientes.length) {
+        const desde = new Date(Math.min(...pendientes.flatMap((x) => x.rs.map((r) => new Date(r.fecha).getTime()))) - 86_400_000);
+        const enviados = await leerEnviados(imap, desde);
+        for (const { u, rs } of pendientes) {
+          for (const c of detectarContestadas(
+            enviados,
+            rs.map((r) => ({ id: r.id, email: r.entidadDatos?.email ?? null, desde: new Date(r.fecha) })),
+          )) {
+            const r = rs.find((x) => x.id === c.id)!;
+            await crm.marcarHecho(u, c.id);
+            const cuando = c.fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' });
+            await crm.anotar(u, r.entidad, { tipo: 'nota', texto: `Contestado desde tu correo el ${cuando} (detectado en Enviados)` });
+            contestadas++;
+          }
+        }
+      }
+      return { anotadas, contestadas };
     } catch (e) {
       return { error: `No se ha podido leer el buzón: ${(e as Error).message}` };
     }

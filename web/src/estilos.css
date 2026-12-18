@@ -2490,6 +2490,14 @@ a.kpi:hover {
   flex-shrink: 0;
 }
 
+.tarea-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
 .calendario-dia {
   width: 48px;
   flex-shrink: 0;
@@ -2568,9 +2576,10 @@ a.kpi:hover {
     order: 3;
   }
 
-  .tarea .accion {
+  .tarea-acciones {
     margin-left: 50px;
     order: 4;
+    justify-content: flex-start;
   }
 }
 

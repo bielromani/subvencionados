@@ -106,3 +106,23 @@ describe('nombre y primer apellido', () => {
     expect(nombreYApellido('Marta')).toBe('Marta');
   });
 });
+
+describe('respuestas ya contestadas desde el correo', () => {
+  it('lo enviado después a la misma dirección o al mismo dominio (no gratuito)', async () => {
+    const { detectarContestadas } = await import('../src/crm/respuestas.js');
+    const desde = new Date('2026-12-10T10:00:00Z');
+    const enviados = [
+      { para: ['cultura@olot.cat'], fecha: new Date('2026-12-10T12:00:00Z') },
+      { para: ['otra@gmail.com'], fecha: new Date('2026-12-11T09:00:00Z') },
+      { para: ['ana@vic.cat'], fecha: new Date('2026-12-01T09:00:00Z') },
+    ];
+    expect(
+      detectarContestadas(enviados, [
+        { id: 'a', email: 'alcaldia@olot.cat', desde },
+        { id: 'b', email: 'persona@gmail.com', desde },
+        { id: 'c', email: 'ana@vic.cat', desde },
+        { id: 'd', email: null, desde },
+      ]).map((x) => x.id),
+    ).toEqual(['a']);
+  });
+});

@@ -1061,6 +1061,24 @@ export class AlmacenCrm {
     await this.q('update crm_historial set hecho = $3 where id = $1 and usuario = $2', [historialId, u, hecho]);
   }
 
+  /** Posponer una tarea (llamada, volver a contactar): vuelve a aparecer dentro de `dias` días. */
+  async posponer(u: string, historialId: string, dias: number) {
+    const d = Math.min(Math.max(Math.round(dias) || 1, 1), 90);
+    const [f] = await this.q<{ id: string }>("update crm_historial set vence = current_date + $3::int where id = $1 and usuario = $2 and not hecho returning id", [historialId, u, d]);
+    if (!f) throw new ErrorCrm('Esa tarea ya no está pendiente', 409);
+  }
+
+  /** Descartar una tarea sin hacerla: deja de salir y queda anotado en la ficha. */
+  async descartarTarea(u: string, historialId: string) {
+    const [f] = await this.q<{ entidad: string; tipo: string; oportunidad: string | null }>(
+      'update crm_historial set hecho = true where id = $1 and usuario = $2 and not hecho returning entidad, tipo, oportunidad',
+      [historialId, u],
+    );
+    if (!f) return;
+    const texto = f.tipo === 'alerta_llamada' ? 'Llamada descartada' : f.tipo === 'respuesta' ? 'Respuesta atendida' : 'Tarea descartada';
+    await this.q("insert into crm_historial (usuario, entidad, oportunidad, tipo, texto, fecha, hecho) values ($1, $2, $3, 'nota', $4, now(), true)", [u, f.entidad, f.oportunidad, texto]);
+  }
+
   async historial(u: string, entidad: string): Promise<EntradaHistorial[]> {
     return (await this.q<FilaHistorial>('select * from crm_historial where usuario = $1 and entidad = $2 order by fecha desc', [u, entidad])).map(aHistorial);
   }

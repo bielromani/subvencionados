@@ -128,6 +128,12 @@ describe.skipIf(!url)('secuencias con Postgres', () => {
         fecha = new Date(fecha.getTime() + 10 * 86_400_000);
       }
     }
+    // Posponer una llamada y descartar otra: dejan de salir hoy; la descartada queda anotada.
+    const [primera, segunda] = (await crm.historial(u, e.id)).filter((h) => h.tipo === 'alerta_llamada');
+    await crm.posponer(u, primera!.id, 3);
+    await crm.descartarTarea(u, segunda!.id);
+    expect((await crm.historial(u, e.id)).some((h) => h.tipo === 'nota' && h.texto === 'Llamada descartada')).toBe(true);
+    await crm.marcarHecho(u, primera!.id, false);
     const alertas = (await crm.historial(u, e.id)).filter((h) => h.tipo === 'alerta_llamada');
     expect(alertas.map((a) => a.texto).sort()).toEqual(['Llamar a Ayuntamiento de Olot – 1.ª llamada de seguimiento', 'Llamar a Ayuntamiento de Olot – 2.ª llamada de seguimiento']);
     const [s] = await crm.secuencias(u, { entidad: e.id });
