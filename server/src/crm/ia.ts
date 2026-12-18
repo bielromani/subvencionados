@@ -17,6 +17,12 @@ export const MAX_CARACTERES_IA = 340_000;
 
 export const iaConectada = (env = process.env) => !!env.ANTHROPIC_API_KEY;
 
+/** Tope de gasto en IA al mes, en dólares (IA_TOPE_MENSUAL_USD en Vercel; por defecto 1 $). */
+export const topeIaMensual = (env = process.env) => {
+  const n = Number(env.IA_TOPE_MENSUAL_USD);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
 const esquema = z.object({
   veredicto: z.enum(['si', 'quiza', 'no']).describe('Si la entidad solicitante puede pedirla y le conviene, según las bases.'),
   motivo: z.string().describe('Dos o tres frases: por qué sí, por qué no o qué hay que comprobar.'),

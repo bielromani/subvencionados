@@ -1,7 +1,7 @@
 // API del CRM (/api/crm): catálogo, entidades, oportunidades, secuencias, bandeja de aprobación, historial, panel de
 // trabajo y encaje con ayudas y licitaciones. Todo es de la cuenta que ha iniciado sesión.
 
-import { iaConectada, leerConIa } from './crm/ia.js';
+import { iaConectada, leerConIa, topeIaMensual } from './crm/ia.js';
 import { idiomaSolicitud, prepararSolicitud } from './crm/solicitud.js';
 import type { Accion } from './accion.js';
 import { analizarAyuda, ARSVIA, type FechaSolicitud, fechasDe, type TextosAyuda } from './crm/ayudasEntidad.js';
@@ -748,6 +748,11 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
         const guardada = await c.lecturaIa(u.id, clave);
         if (guardada) return { ...guardada, guardada: true };
       }
+      // Tope de gasto al mes: con Haiku cada lectura cuesta menos de un céntimo, pero así no hay sorpresas.
+      const gastado = await c.gastoIaMes();
+      const tope = topeIaMensual();
+      if (gastado >= tope)
+        throw new ErrorCrm(`Este mes ya se han gastado ${gastado.toFixed(2)} $ en lecturas con IA y el tope es ${tope} $. Se puede subir en Vercel (IA_TOPE_MENSUAL_USD).`, 429);
       const org = a.organizacion || 'ArsVia – Music Projects';
       const lectura = await leerConIa({
         convocatoria: x.convocatoria,
@@ -759,7 +764,7 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
         solicitante: `${org}: asociación sin ánimo de lucro con domicilio fiscal en Sitges (Barcelona, Cataluña). Produce y distribuye ópera, música sinfónico-coral, de cámara y jazz, a menudo en alianza con otras entidades.`,
       });
       await c.guardarLecturaIa(u.id, clave, lectura);
-      return { ...lectura, guardada: false };
+      return { ...lectura, guardada: false, gastadoMes: gastado + lectura.uso.coste, tope };
     }),
   );
   /** La carpeta de la solicitud de una ayuda: carta, memoria, presupuesto y cómo presentarla (para revisar). */

@@ -468,6 +468,9 @@ export interface LecturaIa {
   recortada: boolean;
   generada: string;
   guardada: boolean;
+  /** Lo gastado este mes (con esta lectura) y el tope mensual, en dólares. */
+  gastadoMes?: number;
+  tope?: number;
 }
 /** La carpeta de una solicitud, para revisar. */
 export interface Solicitud {

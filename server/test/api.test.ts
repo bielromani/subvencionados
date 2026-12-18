@@ -32,7 +32,7 @@ beforeEach(() => {
         CONCESIONES_FIGUERES,
       ),
       {
-        ...registro(detalle('300', { descripcion: 'Concurso internacional de piano 2026', fechaRecepcion: '2026-01-01', fechaFinSolicitud: '2999-10-31', documentos: [{ id: 1, descripcion: 'Texto en castellano de la convocatoria', nombreFic: 'bases.pdf' }] })),
+        ...registro(detalle('300', { descripcion: 'Ayudas a grupos de música para giras 2026', tiposBeneficiarios: [{ descripcion: 'PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA' }, { descripcion: 'PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA' }], fechaRecepcion: '2026-01-01', fechaFinSolicitud: '2999-10-31', documentos: [{ id: 1, descripcion: 'Texto en castellano de la convocatoria', nombreFic: 'bases.pdf' }] })),
         textos: [{ idDocumento: 1, archivo: 'documentos/2026/1.txt', paginas: 2, caracteres: 15, descargado: '2026-10-09' }],
       },
       registro(
@@ -87,7 +87,7 @@ describe('GET /api/convocatorias', () => {
     expect(ids(await request(app).get('/api/convocatorias?ccaa=Andalucía'))).toEqual(['bdns-300', 'bdns-200']);
     expect(ids(await request(app).get('/api/convocatorias?todas=true&tipo=directa'))).toEqual(['bdns-932065']);
     expect(ids(await request(app).get('/api/convocatorias?plazo=abierta'))).toEqual(['bdns-100']);
-    expect(ids(await request(app).get('/api/convocatorias?q=concurso internacional de piano'))).toEqual(['bdns-300']);
+    expect(ids(await request(app).get('/api/convocatorias?q=grupos de música para giras'))).toEqual(['bdns-300']);
     expect(ids(await request(app).get('/api/convocatorias?todas=true&q=figueres'))).toEqual(['bdns-932065']);
     expect(ids(await request(app).get('/api/convocatorias?desde=2026-01-01'))).toEqual(['bdns-100', 'bdns-300']);
   });

@@ -102,3 +102,12 @@ describe('calendario y avisos de solicitudes', async () => {
     expect(emailSolicitudes([], 'https://x', hoy)).toBeNull();
   });
 });
+
+describe('página de Ayudas: fuera lo que no puede pedir ArsVia', async () => {
+  const { descarteEntidad } = await import('../src/sirveEntidad.js');
+  it('un concurso de piano para personas físicas se descarta, con el motivo; lo de quien programa no', () => {
+    expect(descarteEntidad(conv({ id: 'jaen', titulo: 'Bases de la 68.ª edición del concurso de piano Premio Jaén', benef: { sinAnimoLucro: false, empresas: false, personasFisicas: true }, actualizada: 'x' } as never))).toMatch(/asociaciones/);
+    expect(descarteEntidad(conv({ id: 'ok', actualizada: 'x' } as never))).toBeNull();
+    expect(descarteEntidad(conv({ id: 'prog', clasificacion: { destino: 'programadores' } as never, actualizada: 'x' } as never))).toBeNull();
+  });
+});

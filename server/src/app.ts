@@ -33,6 +33,7 @@ import { fichaBasica } from './ficha/basica.js';
 import { tituloCorto } from './titulo.js';
 import type { Ficha } from './ficha/esquema.js';
 import { documentosConTexto } from './ficha/fichas.js';
+import { descarteEntidad } from './sirveEntidad.js';
 import { textoParaModelo } from './ficha/extractor.js';
 import { ESTILOS, type Convocatoria, type Perfil } from './tipos.js';
 import { type AjustesCrm, cupoDiario } from './crm/tipos.js';
@@ -75,6 +76,8 @@ function filtrar(convocatorias: Convocatoria[], q: Request['query']): Convocator
     const cl = c.clasificacion;
     if (ids.size) return ids.has(c.id);
     if (!incluirDescartadas && !utilParaManager(c)) return false;
+    // Lo que no puede pedir ArsVia (concursos para músicos, solo empresas, sede en otra comunidad...), también fuera.
+    if (!incluirDescartadas && descarteEntidad(c)) return false;
     if (para && cl.destino !== para) return false;
     // La programación cultural general de un ayuntamiento no tiene estilo: vale para todos.
     if (estilos.length && cl.musical && !estilos.some((e) => cl.estilosCompatibles.includes(e as never))) return false;
@@ -153,7 +156,12 @@ const filtroContratos = (q: Request['query']) => ({
 
 export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
   const app = express();
-  const resumida = (c: Convocatoria) => ({ ...vistaResumida(c), tieneFicha: opciones.fichas?.tiene(c.codigoBdns) ?? false });
+  const resumida = (c: Convocatoria) => {
+    const v = vistaResumida(c);
+    // El motivo por el que no le sirve: el general o, si no, por qué no la puede pedir ArsVia.
+    const descarte = v.clasificacion.descarte ?? descarteEntidad(c);
+    return { ...v, clasificacion: { ...v.clasificacion, descarte }, tieneFicha: opciones.fichas?.tiene(c.codigoBdns) ?? false };
+  };
   const contratos = opciones.contratos ?? [];
   const contratoResumido = (c: ContratoVista) => {
     const { documentos: _d, ...resto } = c;
@@ -488,7 +496,7 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
         ayudasNuevas: (desde) =>
           repo
             .listarConvocatorias()
-            .filter((c) => utilParaManager(c) && (c.fechaPublicacion ?? '') >= desde)
+            .filter((c) => utilParaManager(c) && !descarteEntidad(c) && (c.fechaPublicacion ?? '') >= desde)
             .sort((a, b) => (b.fechaPublicacion ?? '').localeCompare(a.fechaPublicacion ?? '')),
         resumida,
         contratoResumido,

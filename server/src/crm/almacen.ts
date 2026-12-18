@@ -827,6 +827,12 @@ export class AlmacenCrm {
     return f?.datos ?? null;
   }
 
+  /** Lo gastado en lecturas con IA este mes (en dólares), de todas las cuentas: para el tope mensual. */
+  async gastoIaMes(): Promise<number> {
+    const [f] = await this.q<{ total: string | null }>("select sum((datos->'uso'->>'coste')::numeric) as total from crm_ia where creado >= date_trunc('month', now())");
+    return Number(f?.total ?? 0);
+  }
+
   async guardarLecturaIa(u: string, clave: string, l: LecturaIa) {
     await this.q('insert into crm_ia (usuario, clave, datos) values ($1, $2, $3) on conflict (usuario, clave) do update set datos = excluded.datos, creado = now()', [u, clave, JSON.stringify(l)]);
   }

@@ -149,6 +149,7 @@ function ConIa({ a, elegidas, idioma }: { a: AyudaEntidad; elegidas: string[]; i
             {l.guardada ? 'Lectura guardada' : 'Lectura nueva'} · {new Date(l.generada).toLocaleDateString('es-ES')} · {l.uso.entrada.toLocaleString('es-ES')} tokens leídos y{' '}
             {l.uso.salida.toLocaleString('es-ES')} escritos · coste {dolares(l.uso.coste)}
             {l.recortada && ' · las bases eran muy largas: se ha leído el principio'}
+            {l.gastadoMes != null && l.tope != null && ` · este mes: ${dolares(l.gastadoMes)} de ${l.tope} $`}
           </p>
           {r.avisos.length > 0 && (
             <ul className="lista-motivos dudas">
