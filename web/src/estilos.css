@@ -5775,3 +5775,15 @@ kbd {
 .lista-fechas li:last-child {
   border-bottom: 0;
 }
+.lectura-ia {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--borde);
+  font-size: 0.93rem;
+}
+.lectura-ia.veredicto-si {
+  border-left-color: #2e7d32;
+}
+.lectura-ia.veredicto-quiza {
+  border-left-color: #b26a00;
+}

@@ -81,7 +81,7 @@ export interface ContextoCrm {
 }
 
 /** Sube al cambiar lo que se pide a la IA: las lecturas guardadas con otra versión no se reutilizan. */
-const VERSION_IA = 1;
+const VERSION_IA = 2;
 const texto = (x: unknown, max = 2000) => (typeof x === 'string' ? x.slice(0, max) : '');
 const ids = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string' && /^[\w-]{1,60}$/.test(y)).slice(0, 30) : []);
 const numero = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
@@ -227,10 +227,25 @@ export function vistaDeAyuda(x: AyudaParaSolicitar, catalogo: Espectaculo[], hoy
   };
 }
 
+type VeredictoIa = { veredicto: 'si' | 'quiza' | 'no'; motivo: string; creado: Date };
+
+/** Si la IA ya ha leído las bases, su veredicto manda sobre el automático (más fiable: lee las bases enteras). */
+export function conVeredictoIa<T extends ReturnType<typeof vistaDeAyuda>>(v: T, ia: VeredictoIa | undefined) {
+  if (!ia) return { ...v, ia: null };
+  const analisis = {
+    ...v.analisis,
+    veredicto: ia.veredicto,
+    descarte: ia.veredicto === 'no' ? `Según la lectura de las bases con IA: ${ia.motivo}` : null,
+  };
+  return { ...v, analisis, fechas: ia.veredicto === 'no' ? [] : v.fechas, ia: { veredicto: ia.veredicto, motivo: ia.motivo, creado: ia.creado.toISOString() } };
+}
+
 /** Las fechas de todas las ayudas que interesan a una cuenta, de hoy en adelante (calendario, «Para hoy», avisos). */
 export async function fechasDeSolicitudes(crm: AlmacenCrm, ctx: ContextoCrm, u: string, hoy = new Date()): Promise<FechaSolicitud[]> {
-  const catalogo = await crm.espectaculos(u);
-  return (ctx.ayudasParaSolicitar?.() ?? []).flatMap((x) => vistaDeAyuda(x, catalogo, hoy).fechas).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const [catalogo, ia] = await Promise.all([crm.espectaculos(u), crm.veredictosIa(u, String(VERSION_IA))]);
+  return (ctx.ayudasParaSolicitar?.() ?? [])
+    .flatMap((x) => conVeredictoIa(vistaDeAyuda(x, catalogo, hoy), ia.get(x.convocatoria.id)).fechas)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
 /** La clave con que se guarda una lectura con IA: misma ayuda, producciones e idioma = misma lectura. */
@@ -266,6 +281,7 @@ export async function leerAyudaConIa(c: AlmacenCrm, ctx: ContextoCrm, u: string,
     ajustes: a,
     idioma,
     solicitante: `${org}: asociación sin ánimo de lucro con domicilio fiscal en Sitges (Barcelona, Cataluña). Produce y distribuye ópera, música sinfónico-coral, de cámara y jazz, a menudo en alianza con otras entidades.`,
+    estado: { abierta: x.accion.plazo.estado === 'abierta' || x.accion.plazo.estado === 'proxima', proxima: x.convocatoria.serie?.proximaPrevista ?? null },
   });
   await c.guardarLecturaIa(u, clave, lectura);
   return { ...lectura, guardada: false, gastadoMes: gastado + lectura.uso.coste, tope };
@@ -275,23 +291,24 @@ export async function leerAyudaConIa(c: AlmacenCrm, ctx: ContextoCrm, u: string,
  * Lectura automática (cada hora, una como mucho): la primera ayuda que interesa, abierta o a punto de abrir (o en el
  * mes de empezar a prepararla), que aún no tenga su solicitud preparada con las producciones propuestas.
  */
-export async function leerSiguienteConIa(c: AlmacenCrm, ctx: ContextoCrm, u: string, hoy = new Date()): Promise<string | null> {
-  if (!iaConectada()) return null;
-  const catalogo = await c.espectaculos(u);
-  const hechas = await c.clavesIa(u);
-  const enUnMes = new Date(hoy.getTime() + 45 * 86_400_000).toISOString().slice(0, 10);
+export async function leerSiguienteConIa(c: AlmacenCrm, ctx: ContextoCrm, u: string, hoy = new Date(), cuantas = 3): Promise<string[]> {
+  if (!iaConectada()) return [];
+  const [catalogo, leidas] = await Promise.all([c.espectaculos(u), c.veredictosIa(u, String(VERSION_IA))]);
+  // Todas las que podrían encajar y aún no se han leído: primero las abiertas, después las que abren antes.
+  const abierta = (e: string) => (e === 'abierta' || e === 'proxima' ? 0 : 1);
+  const proxima = (v: ReturnType<typeof vistaDeAyuda>) => v.fechas.find((f) => f.tipo !== 'preparar')?.fecha ?? '9999';
   const candidatas = (ctx.ayudasParaSolicitar?.() ?? [])
+    .filter((x) => !leidas.has(x.convocatoria.id))
     .map((x) => ({ x, v: vistaDeAyuda(x, catalogo, hoy) }))
     .filter(({ v }) => v.analisis.veredicto !== 'no' && v.analisis.producciones.some((p) => p.recomendada))
-    .filter(({ v }) => v.plazo.estado === 'abierta' || v.plazo.estado === 'proxima' || v.fechas.some((f) => (f.tipo === 'abre' || f.tipo === 'prevista') && f.fecha <= enUnMes))
-    .sort((a, b) => (a.v.analisis.veredicto === 'si' ? 0 : 1) - (b.v.analisis.veredicto === 'si' ? 0 : 1) || (a.v.plazo.dias ?? 9999) - (b.v.plazo.dias ?? 9999));
+    .sort((a, b) => abierta(a.v.plazo.estado) - abierta(b.v.plazo.estado) || proxima(a.v).localeCompare(proxima(b.v)))
+    .slice(0, cuantas);
+  const hechas: string[] = [];
   for (const { x, v } of candidatas) {
-    const pedidas = v.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id);
-    if (hechas.has(claveIa(x.convocatoria.id, pedidas, idiomaSolicitud(x.convocatoria)))) continue;
-    await leerAyudaConIa(c, ctx, u, x.convocatoria.id, pedidas);
-    return x.convocatoria.id;
+    await leerAyudaConIa(c, ctx, u, x.convocatoria.id, v.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id));
+    hechas.push(x.convocatoria.id);
   }
-  return null;
+  return hechas;
 }
 
 export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null, ctx: ContextoCrm, enviar: Enviar | null) {
@@ -768,8 +785,8 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
   r.get(
     '/ayudas-entidad',
     ruta(async (_q, _r, u, c) => {
-      const [catalogo, hechas] = await Promise.all([c.espectaculos(u.id), c.clavesIa(u.id)]);
-      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => conIa(vistaAyuda(x, catalogo), x, hechas));
+      const [catalogo, hechas, ia] = await Promise.all([c.espectaculos(u.id), c.clavesIa(u.id), c.veredictosIa(u.id, String(VERSION_IA))]);
+      const items = (ctx.ayudasParaSolicitar?.() ?? []).map((x) => conIa(conVeredictoIa(vistaAyuda(x, catalogo), ia.get(x.convocatoria.id)), x, hechas));
       const orden = { si: 0, quiza: 1, no: 2 } as const;
       // Primero las abiertas; dentro, por veredicto y por fecha de cierre.
       const abierta = (x: (typeof items)[number]) => (x.plazo.estado === 'abierta' || x.plazo.estado === 'proxima' ? 0 : 1);
@@ -783,12 +800,12 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     ruta(async (q, _r, u, c) => {
       const x = ctx.ayudaParaSolicitar?.(String(q.params.id));
       if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
-      const [catalogo, hechas] = await Promise.all([c.espectaculos(u.id), c.clavesIa(u.id)]);
-      return conIa(vistaAyuda(x, catalogo), x, hechas);
+      const [catalogo, hechas, ia] = await Promise.all([c.espectaculos(u.id), c.clavesIa(u.id), c.veredictosIa(u.id, String(VERSION_IA))]);
+      return conIa(conVeredictoIa(vistaAyuda(x, catalogo), ia.get(x.convocatoria.id)), x, hechas);
     }),
   );
   /** Si ya tiene la solicitud preparada con IA (con las producciones propuestas): se marca y se abre directamente. */
-  function conIa<T extends ReturnType<typeof vistaDeAyuda>>(v: T, x: AyudaParaSolicitar, hechas: Map<string, Date>) {
+  function conIa<T extends ReturnType<typeof vistaDeAyuda> & { ia: unknown }>(v: T, x: AyudaParaSolicitar, hechas: Map<string, Date>) {
     const pedidas = v.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id);
     const cuando = pedidas.length ? hechas.get(claveIa(x.convocatoria.id, pedidas, idiomaSolicitud(x.convocatoria))) : undefined;
     return { ...v, preparadaIa: cuando ? cuando.toISOString() : null };
@@ -1003,10 +1020,9 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
         licitaciones,
         catalogo: catalogo.length,
         // Solicitudes preparadas con IA en la última semana: para revisarlas.
-        preparadasIa: [...(await c.clavesIa(u.id))]
-          .filter(([, cuando]) => cuando.getTime() >= Date.now() - 7 * 86_400_000)
-          .map(([clave, cuando]) => {
-            const id = clave.split('|')[1] ?? '';
+        preparadasIa: [...(await c.veredictosIa(u.id, String(VERSION_IA)))]
+          .filter(([, v]) => v.veredicto !== 'no' && v.creado.getTime() >= Date.now() - 7 * 86_400_000)
+          .map(([id, { creado: cuando }]) => {
             const cv = ctx.ayudaParaSolicitar?.(id)?.convocatoria;
             return cv ? { id, titulo: cv.titulo, organo: cv.organoNiveles.slice(1).join(' · ') || cv.organo, fecha: cuando.toISOString() } : null;
           })

@@ -301,7 +301,12 @@ export function AnalisisAyuda({ a, conTitulo = true }: { a: AyudaEntidad; conTit
           )}
         </div>
       </div>
-      {a.preparadaIa && (
+      {a.ia && (
+        <p className={`lectura-ia veredicto-${a.ia.veredicto}`}>
+          <strong>Leídas las bases con IA ({new Date(a.ia.creado).toLocaleDateString('es-ES')}):</strong> {a.ia.motivo}
+        </p>
+      )}
+      {a.preparadaIa && a.analisis.veredicto !== 'no' && (
         <p className="etiqueta-propuesta">✓ Solicitud preparada con IA el {new Date(a.preparadaIa).toLocaleDateString('es-ES')}: lista para revisar</p>
       )}
       <p>
@@ -309,7 +314,7 @@ export function AnalisisAyuda({ a, conTitulo = true }: { a: AyudaEntidad; conTit
         {!abierta(a) && a.proxima && <span className="ayuda"> · Próxima edición prevista: {mes(a.proxima)} (estimación por los años anteriores)</span>}
       </p>
       {a.analisis.descarte ? (
-        <p className="ayuda">Motivo: {a.analisis.descarte}</p>
+        !a.ia && <p className="ayuda">Motivo: {a.analisis.descarte}</p>
       ) : (
         <>
           {a.analisis.aFavor.length > 0 && (

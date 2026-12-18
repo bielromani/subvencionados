@@ -1052,13 +1052,13 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
     const { enviar } = opciones;
     // Antes de enviar: las respuestas que hayan llegado al buzón paran sus seguimientos (también sin envío conectado).
     const respuestas = await leerRespuestas();
-    // Fase 2 automática: cada hora, una solicitud preparada con IA para la primera ayuda que interesa y aún no la tiene.
+    // Fase 2 automática: cada hora, hasta 3 ayudas que podrían encajar y aún no se han leído se leen con IA (veredicto
+    // y, si sirven, la solicitud preparada).
     const conIa: (string | { error: string })[] = [];
     if (crm) {
       for (const u of await crm.usuariosConCatalogo()) {
         try {
-          const id = await leerSiguienteConIa(crm, ctxCrm, u);
-          if (id) conIa.push(id);
+          conIa.push(...(await leerSiguienteConIa(crm, ctxCrm, u)));
         } catch (e) {
           conIa.push({ error: (e as Error).message });
         }

@@ -46,7 +46,34 @@ describe('lectura automática', () => {
     const { leerSiguienteConIa } = await import('../src/rutasCrm.js');
     const antes = process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;
-    expect(await leerSiguienteConIa({} as never, {} as never, 'u')).toBeNull();
+    expect(await leerSiguienteConIa({} as never, {} as never, 'u')).toEqual([]);
     if (antes) process.env.ANTHROPIC_API_KEY = antes;
+  });
+});
+
+describe('ediciones anteriores y veredicto de la IA', () => {
+  it('a la IA se le dice si es la edición anterior (para preparar la próxima) y no se descarta por fechas pasadas', async () => {
+    let usuario = '';
+    const cliente = {
+      messages: {
+        parse: async (p: { messages: { content: string }[] }) => {
+          usuario = p.messages[0]!.content;
+          return { stop_reason: 'end_turn', parsed_output: resultado, usage: { input_tokens: 10, output_tokens: 10 } };
+        },
+      },
+    } as never;
+    await leerConIa({ convocatoria: conv, extracto: '', bases: '', producciones: [prod], ajustes: AJUSTES_POR_DEFECTO, idioma: 'es', solicitante: 'ArsVia', estado: { abierta: false, proxima: '2027-03' } }, cliente);
+    expect(usuario).toContain('EDICIÓN ANTERIOR');
+    expect(usuario).toContain('2027-03');
+    expect(usuario).toContain('No la descartes porque el plazo');
+  });
+  it('si la IA dice que no, manda: pasa a descartada con su motivo y sin fechas', async () => {
+    const { conVeredictoIa } = await import('../src/rutasCrm.js');
+    const v = { analisis: { veredicto: 'quiza', descarte: null, aFavor: [], dudas: [], producciones: [] }, fechas: [{ fecha: '2027-03-01' }] } as never;
+    const r = conVeredictoIa(v, { veredicto: 'no', motivo: 'Exige sede en Zaragoza.', creado: new Date('2026-12-18') });
+    expect(r.analisis.veredicto).toBe('no');
+    expect(r.analisis.descarte).toContain('Exige sede en Zaragoza.');
+    expect(r.fechas).toEqual([]);
+    expect(conVeredictoIa(v, undefined).ia).toBeNull();
   });
 });

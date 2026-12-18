@@ -36,9 +36,9 @@ const esquema = z.object({
   memoria: z
     .string()
     .describe(
-      'La memoria del proyecto, lista para revisar. Formato: «# » título, «## » apartados, «### » subapartados en MAYÚSCULAS, «- » viñetas, párrafos separados por una línea en blanco. Lo que no se sabe, entre [corchetes].',
+      'Si el veredicto es «no», cadena vacía. Si no, la memoria del proyecto, lista para revisar. Formato: «# » título, «## » apartados, «### » subapartados en MAYÚSCULAS, «- » viñetas, párrafos separados por una línea en blanco. Lo que no se sabe, entre [corchetes].',
     ),
-  carta: z.string().describe('La carta de presentación de la solicitud, con el mismo formato, firmada con la firma que se da.'),
+  carta: z.string().describe('Si el veredicto es «no», cadena vacía. Si no, la carta de presentación de la solicitud, con el mismo formato, firmada con la firma que se da.'),
   avisos: z.array(z.string()).describe('Lo que la entidad debe saber antes de presentarla (incompatibilidades, requisitos que quizá no cumple, documentos difíciles...).'),
 });
 export type ResultadoIa = z.infer<typeof esquema>;
@@ -84,7 +84,17 @@ function fichaProduccion(e: Espectaculo, idioma: 'es' | 'ca'): string {
 }
 
 export async function leerConIa(
-  datos: { convocatoria: Convocatoria; extracto: string; bases: string; producciones: Espectaculo[]; ajustes: AjustesCrm; idioma: 'es' | 'ca'; solicitante: string },
+  datos: {
+    convocatoria: Convocatoria;
+    extracto: string;
+    bases: string;
+    producciones: Espectaculo[];
+    ajustes: AjustesCrm;
+    idioma: 'es' | 'ca';
+    solicitante: string;
+    /** Abierta (o a punto de abrir) o una edición anterior que se usa para preparar la próxima (aaaa-mm prevista). */
+    estado?: { abierta: boolean; proxima?: string | null };
+  },
   cliente: Pick<Anthropic, 'messages'> = new Anthropic(),
   ahora = new Date(),
 ): Promise<LecturaIa> {
@@ -96,12 +106,19 @@ export async function leerConIa(
 ${ESTILO}
 
 No copies datos personales de las bases (nombres de quien firma, DNI, teléfonos o correos de personas).`;
+  const estado =
+    datos.estado && !datos.estado.abierta
+      ? `EDICIÓN ANTERIOR: esta convocatoria ya cerró. Se repite cada año${datos.estado.proxima ? ` y la próxima edición se espera hacia ${datos.estado.proxima}` : ''}. Juzga si la entidad podría pedir la PRÓXIMA edición suponiendo unas bases parecidas: quién puede pedirla, sede o domicilio, objeto, estilo e importes. No la descartes porque el plazo o el periodo de ejecución de esta edición ya hayan pasado, ni porque las producciones estén disponibles en años posteriores: la próxima edición será de un año posterior. Redacta la memoria para la próxima edición, con las fechas entre [corchetes]. En los avisos, di que hay que comprobar las bases nuevas cuando se publiquen.`
+      : 'CONVOCATORIA ABIERTA O A PUNTO DE ABRIR: juzga si la entidad puede pedirla ahora.';
   const usuario = `ENTIDAD SOLICITANTE
 ${datos.solicitante}
 
 CONVOCATORIA
 ${c.titulo} (BDNS ${c.codigoBdns})
 Organismo: ${c.organo}
+
+ESTADO
+${estado}
 
 EXTRACTO PUBLICADO
 ${datos.extracto || '(no hay extracto)'}

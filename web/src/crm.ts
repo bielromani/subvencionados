@@ -435,6 +435,8 @@ export interface AyudaEntidad {
   fechas: FechaSolicitud[];
   /** Cuándo se preparó la solicitud con IA (con las producciones propuestas), si ya se ha hecho. */
   preparadaIa?: string | null;
+  /** El veredicto de la IA al leer las bases (manda sobre el automático). */
+  ia?: { veredicto: 'si' | 'quiza' | 'no'; motivo: string; creado: string } | null;
   analisis: {
     veredicto: 'si' | 'quiza' | 'no';
     aFavor: string[];

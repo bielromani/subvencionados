@@ -833,6 +833,17 @@ export class AlmacenCrm {
     return new Map(filas.map((f) => [f.clave, f.creado]));
   }
 
+  /** El último veredicto de la IA de cada convocatoria (lecturas de esta versión), para que mande sobre el automático. */
+  async veredictosIa(u: string, prefijo: string): Promise<Map<string, { veredicto: 'si' | 'quiza' | 'no'; motivo: string; creado: Date }>> {
+    const filas = await this.q<{ id: string; veredicto: 'si' | 'quiza' | 'no'; motivo: string; creado: Date }>(
+      `select distinct on (split_part(clave, '|', 2)) split_part(clave, '|', 2) as id, datos->'resultado'->>'veredicto' as veredicto,
+         datos->'resultado'->>'motivo' as motivo, creado
+       from crm_ia where usuario = $1 and clave like $2 order by split_part(clave, '|', 2), creado desc`,
+      [u, `${prefijo}|%`],
+    );
+    return new Map(filas.map((f) => [f.id, { veredicto: f.veredicto, motivo: f.motivo, creado: f.creado }]));
+  }
+
   /** Lo gastado en lecturas con IA este mes (en dólares), de todas las cuentas: para el tope mensual. */
   async gastoIaMes(): Promise<number> {
     const [f] = await this.q<{ total: string | null }>("select sum((datos->'uso'->>'coste')::numeric) as total from crm_ia where creado >= date_trunc('month', now())");
