@@ -7,6 +7,7 @@
 import type pg from 'pg';
 import type { AlmacenCuentas } from '../cuentas.js';
 import { createHash } from 'node:crypto';
+import type { LecturaIa } from './ia.js';
 import { acortarSaludo } from './cartas.js';
 import { generarCarta } from './plantillas.js';
 import type { PropuestaPreparada } from './prospeccion.js';
@@ -113,6 +114,14 @@ create table if not exists crm_propuestas (
 create unique index if not exists crm_propuesta_pendiente on crm_propuestas (usuario, ref) where estado = 'pendiente';
 -- Retocado a mano: los seguimientos sin retocar se vuelven a escribir con la plantilla de la cuenta.
 alter table crm_mensajes add column if not exists editado boolean not null default false;
+-- Lecturas de las bases con IA (fase 2): se guardan para no pagar dos veces la misma.
+create table if not exists crm_ia (
+  usuario uuid not null references usuarios(id) on delete cascade,
+  clave text not null,
+  datos jsonb not null,
+  creado timestamptz not null default now(),
+  primary key (usuario, clave)
+);
 -- La campaña de la que sale una oportunidad (su anexo va en el primer correo).
 alter table crm_oportunidades add column if not exists campana text;
 create table if not exists crm_alertas_vistas (
@@ -810,6 +819,16 @@ export class AlmacenCrm {
         [de.mensaje, u],
       );
     return f?.idioma === 'ca' ? 'ca' : 'es';
+  }
+
+  /** Una lectura de las bases con IA ya hecha (misma ayuda, producciones e idioma). */
+  async lecturaIa(u: string, clave: string): Promise<LecturaIa | null> {
+    const [f] = await this.q<{ datos: LecturaIa }>('select datos from crm_ia where usuario = $1 and clave = $2', [u, clave]);
+    return f?.datos ?? null;
+  }
+
+  async guardarLecturaIa(u: string, clave: string, l: LecturaIa) {
+    await this.q('insert into crm_ia (usuario, clave, datos) values ($1, $2, $3) on conflict (usuario, clave) do update set datos = excluded.datos, creado = now()', [u, clave, JSON.stringify(l)]);
   }
 
   /** Correos por revisar o enviar en la Bandeja (sin los programados): solo el número, para el menú. */

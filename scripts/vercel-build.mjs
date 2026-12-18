@@ -39,7 +39,7 @@ await build({
 });
 writeFileSync(
   join(funcion, '.vc-config.json'),
-  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: true, maxDuration: 60 }, null, 2),
+  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: true, maxDuration: 300 }, null, 2),
 );
 
 // 4. Datos que lee la API.

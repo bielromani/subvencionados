@@ -3,7 +3,7 @@
 // la ficha de cada convocatoria).
 import { useEffect, useState } from 'react';
 import { Suscribir } from '../components/Suscribir';
-import { type AyudaEntidad, crm, type FechaSolicitud, type Solicitud } from '../crm';
+import { type AyudaEntidad, crm, type FechaSolicitud, type LecturaIa, type Solicitud } from '../crm';
 import { enlace } from '../ruta';
 import { useCuenta } from '../sincronizar';
 
@@ -93,12 +93,104 @@ function Bloque({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
+/** Descarga un documento de Word con varios textos de la solicitud (cada uno en su página). */
+function descargarWord(nombre: string, titulo: string, textos: string[]) {
+  const partes = textos.map((t, i) => (i === 0 ? `<h1>${titulo}</h1>` : '') + aHtml(t));
+  const html = `<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.4}h1{font-size:16pt}h2{font-size:13pt}h3{font-size:11.5pt}</style></head><body>${partes.join('<br style="page-break-before:always">')}</body></html>`;
+  const url = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
+  const enl = document.createElement('a');
+  enl.href = url;
+  enl.download = nombre;
+  enl.click();
+  URL.revokeObjectURL(url);
+}
+
+const dolares = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} $`;
+
+/** Fase 2: la IA lee las bases enteras y redacta la memoria y la carta adaptadas a esta convocatoria. */
+function ConIa({ a, elegidas, idioma }: { a: AyudaEntidad; elegidas: string[]; idioma: 'es' | 'ca' | undefined }) {
+  const [l, setL] = useState<LecturaIa | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setL(null), [elegidas.join(','), idioma]);
+  const leer = async (rehacer = false) => {
+    setLeyendo(true);
+    setError(null);
+    try {
+      setL(await crm.leerConIa(a.id, elegidas, idioma, rehacer));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLeyendo(false);
+    }
+  };
+  const r = l?.resultado;
+  const [nombre, tono] = r ? VEREDICTO[r.veredicto] : ['', ''];
+  return (
+    <section className="bloque con-ia">
+      <h3>Con IA: leer las bases enteras y redactar la solicitud adaptada</h3>
+      <p className="ayuda">
+        Claude Haiku 5.5 lee las bases completas, dice si os sirve y escribe la memoria (con un apartado por criterio de valoración) y la carta al estilo de vuestras memorias. Cuesta unos
+        céntimos por lectura (se enseña lo que ha costado) y se guarda: volver a abrirla no cuesta nada.
+      </p>
+      {!l && (
+        <button type="button" className="boton" disabled={leyendo || !elegidas.length} onClick={() => void leer()}>
+          {leyendo ? 'Leyendo las bases… (hasta un minuto)' : 'Leer las bases y redactar con IA'}
+        </button>
+      )}
+      {error && <p className="error">{error}</p>}
+      {l && r && (
+        <>
+          <div className="cabecera-ayuda">
+            <span className={`sigla ${tono}`}>{nombre}</span>
+            <p>{r.motivo}</p>
+          </div>
+          <p className="ayuda">
+            {l.guardada ? 'Lectura guardada' : 'Lectura nueva'} · {new Date(l.generada).toLocaleDateString('es-ES')} · {l.uso.entrada.toLocaleString('es-ES')} tokens leídos y{' '}
+            {l.uso.salida.toLocaleString('es-ES')} escritos · coste {dolares(l.uso.coste)}
+            {l.recortada && ' · las bases eran muy largas: se ha leído el principio'}
+          </p>
+          {r.avisos.length > 0 && (
+            <ul className="lista-motivos dudas">
+              {r.avisos.map((x) => (
+                <li key={x}>! {x}</li>
+              ))}
+            </ul>
+          )}
+          <ul className="lista-motivos a-favor">
+            <li>Importe máximo: {r.importeMaximo != null ? euros(r.importeMaximo) : 'no consta'}</li>
+            <li>Porcentaje máximo: {r.porcentajeMaximo != null ? `${r.porcentajeMaximo} %` : 'no consta'}</li>
+            <li>Plazo: {r.plazo}</li>
+            <li>Presentación: {r.presentacion}</li>
+          </ul>
+          {r.requisitosClave.length > 0 && <Bloque titulo="Requisitos clave" texto={r.requisitosClave.map((x) => `- ${x}`).join('\n')} />}
+          {r.documentacion.length > 0 && <Bloque titulo="Documentación que hay que presentar" texto={r.documentacion.map((x) => `- ${x}`).join('\n')} />}
+          <Bloque titulo="Memoria (redactada con IA)" texto={r.memoria} />
+          <Bloque titulo="Carta (redactada con IA)" texto={r.carta} />
+          <p>
+            <button type="button" className="boton" onClick={() => descargarWord(`solicitud-ia-${a.codigoBdns}.doc`, 'Solicitud', [r.carta, r.memoria])}>
+              Descargar en Word
+            </button>{' '}
+            <button type="button" className="accion" disabled={leyendo} onClick={() => window.confirm('¿Volver a leer las bases? Cuesta otra lectura.') && void leer(true)}>
+              {leyendo ? 'Leyendo…' : 'Volver a leer'}
+            </button>
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** La carpeta: las producciones (las propuestas ya marcadas) y la carta, la memoria, el presupuesto y cómo presentarla. */
 function Carpeta({ a }: { a: AyudaEntidad }) {
   const [elegidas, setElegidas] = useState<string[]>(a.analisis.producciones.filter((p) => p.recomendada).map((p) => p.id));
   const [idioma, setIdioma] = useState<'es' | 'ca' | undefined>(undefined);
   const [s, setS] = useState<Solicitud | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ia, setIa] = useState(false);
+  useEffect(() => {
+    crm.ajustes().then((r) => setIa(!!r.iaConectada), () => setIa(false));
+  }, []);
   useEffect(() => {
     if (!elegidas.length) return setS(null);
     crm.solicitud(a.id, elegidas, idioma).then(
@@ -171,6 +263,7 @@ function Carpeta({ a }: { a: AyudaEntidad }) {
           <Bloque titulo={s.idioma === 'ca' ? 'Memòria del projecte' : 'Memoria del proyecto'} texto={s.memoria} />
           <Bloque titulo={s.idioma === 'ca' ? 'Pressupost' : 'Presupuesto'} texto={s.presupuesto} />
           <Bloque titulo={s.idioma === 'ca' ? 'Com presentar-la' : 'Cómo presentarla'} texto={s.presentacion} />
+          {ia && <ConIa a={a} elegidas={elegidas} idioma={idioma ?? s.idioma} />}
         </>
       )}
       {error && <p className="error">{error}</p>}

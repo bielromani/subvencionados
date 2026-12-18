@@ -1,7 +1,8 @@
 // API del CRM (/api/crm): catálogo, entidades, oportunidades, secuencias, bandeja de aprobación, historial, panel de
 // trabajo y encaje con ayudas y licitaciones. Todo es de la cuenta que ha iniciado sesión.
 
-import { prepararSolicitud } from './crm/solicitud.js';
+import { iaConectada, leerConIa } from './crm/ia.js';
+import { idiomaSolicitud, prepararSolicitud } from './crm/solicitud.js';
 import type { Accion } from './accion.js';
 import { analizarAyuda, ARSVIA, type FechaSolicitud, fechasDe, type TextosAyuda } from './crm/ayudasEntidad.js';
 import { eventosDe } from './calendario.js';
@@ -42,6 +43,10 @@ export interface AyudaParaSolicitar {
   documentacion: string[];
   /** Criterios de valoración (de la ficha de las bases). */
   criterios: string[];
+  /** El extracto del boletín, en texto. */
+  extracto: string;
+  /** El texto de las bases (para la IA; se lee del disco al pedirlo). */
+  bases: () => string;
 }
 
 export interface ContextoCrm {
@@ -75,6 +80,8 @@ export interface ContextoCrm {
   contratoResumido: (c: ContratoVista) => unknown;
 }
 
+/** Sube al cambiar lo que se pide a la IA: las lecturas guardadas con otra versión no se reutilizan. */
+const VERSION_IA = 1;
 const texto = (x: unknown, max = 2000) => (typeof x === 'string' ? x.slice(0, max) : '');
 const ids = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string' && /^[\w-]{1,60}$/.test(y)).slice(0, 30) : []);
 const numero = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
@@ -253,7 +260,7 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     '/ajustes',
     ruta(async (_q, _r, u, c) => {
       const a = await c.ajustes(u.id);
-      return { ajustes: { ...a, email: a.email || u.email, plantillas: plantillasDe(a) }, envioConectado: enviar !== null, cupoHoy: cupoDiario(a), buzonConectado: configImapDesdeEntorno() !== null };
+      return { ajustes: { ...a, email: a.email || u.email, plantillas: plantillasDe(a) }, envioConectado: enviar !== null, cupoHoy: cupoDiario(a), buzonConectado: configImapDesdeEntorno() !== null, iaConectada: iaConectada() };
     }),
   );
   r.put(
@@ -721,6 +728,40 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
   function vistaAyuda(x: AyudaParaSolicitar, catalogo: Espectaculo[]) {
         return vistaDeAyuda(x, catalogo);
   }
+  /**
+   * Fase 2: la IA (Claude Haiku 5.5, con la clave de Vercel) lee las bases y redacta la memoria y la carta. Solo al
+   * pulsar el botón; cada lectura se guarda (misma ayuda, producciones e idioma: no se vuelve a pagar).
+   */
+  r.post(
+    '/ayudas-entidad/:id/ia',
+    ruta(async (req, _r, u, c) => {
+      if (!iaConectada()) throw new ErrorCrm('La IA no está conectada: falta la clave de la API de Claude en Vercel (ANTHROPIC_API_KEY)', 503);
+      const x = ctx.ayudaParaSolicitar?.(String(req.params.id));
+      if (!x) throw new ErrorCrm('Convocatoria no encontrada', 404);
+      const [catalogo, a] = await Promise.all([c.espectaculos(u.id), c.ajustes(u.id)]);
+      const pedidas = ids(req.body?.producciones);
+      const producciones = catalogo.filter((e) => pedidas.includes(e.id));
+      if (!producciones.length) throw new ErrorCrm('Elige al menos una producción para la solicitud', 400);
+      const idioma = req.body?.idioma === 'ca' ? 'ca' : req.body?.idioma === 'es' ? 'es' : idiomaSolicitud(x.convocatoria);
+      const clave = `${VERSION_IA}|${x.convocatoria.id}|${[...pedidas].sort().join(',')}|${idioma}`;
+      if (req.body?.rehacer !== true) {
+        const guardada = await c.lecturaIa(u.id, clave);
+        if (guardada) return { ...guardada, guardada: true };
+      }
+      const org = a.organizacion || 'ArsVia – Music Projects';
+      const lectura = await leerConIa({
+        convocatoria: x.convocatoria,
+        extracto: x.extracto,
+        bases: x.bases(),
+        producciones,
+        ajustes: a,
+        idioma,
+        solicitante: `${org}: asociación sin ánimo de lucro con domicilio fiscal en Sitges (Barcelona, Cataluña). Produce y distribuye ópera, música sinfónico-coral, de cámara y jazz, a menudo en alianza con otras entidades.`,
+      });
+      await c.guardarLecturaIa(u.id, clave, lectura);
+      return { ...lectura, guardada: false };
+    }),
+  );
   /** La carpeta de la solicitud de una ayuda: carta, memoria, presupuesto y cómo presentarla (para revisar). */
   r.get(
     '/ayudas-entidad/:id/solicitud',

@@ -23,6 +23,7 @@
     "limpiar-contratos": "tsx src/scripts/limpiar-contratos.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "express": "^5.2.1",
     "imapflow": "^2.10.2",
     "pdfkit": "^0.17.2",

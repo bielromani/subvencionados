@@ -33,6 +33,7 @@ import { fichaBasica } from './ficha/basica.js';
 import { tituloCorto } from './titulo.js';
 import type { Ficha } from './ficha/esquema.js';
 import { documentosConTexto } from './ficha/fichas.js';
+import { textoParaModelo } from './ficha/extractor.js';
 import { ESTILOS, type Convocatoria, type Perfil } from './tipos.js';
 import { type AjustesCrm, cupoDiario } from './crm/tipos.js';
 import { puedeEntrar } from './acceso.js';
@@ -449,6 +450,9 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
           sede: (ficha?.datos.presentacion.url.valor ?? null) as string | null,
           documentacion: d?.documentacion.map((x) => x.texto) ?? [],
           criterios: d?.criterios.map((x) => (x.puntosMaximos != null ? `${x.criterio} (hasta ${x.puntosMaximos} puntos)` : x.criterio)) ?? [],
+          // Para la IA: el extracto en texto y las bases con sus marcas de documento y página (se leen al pedirlo).
+          extracto: basica.extracto?.apartados.map((a) => a.texto).join('\n\n') ?? '',
+          bases: () => textoParaModelo(documentosConTexto(c, (a) => opciones.leerTexto?.(a) ?? null)),
         };
   }
   const ctxCrm: ContextoCrm = {

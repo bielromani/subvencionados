@@ -447,6 +447,28 @@ export interface FechaSolicitud {
   yaTocaba?: boolean;
   ayuda: { id: string; titulo: string; organo: string; veredicto: 'si' | 'quiza' | 'no' };
 }
+/** Lo que devuelve la IA al leer las bases (fase 2). */
+export interface LecturaIa {
+  resultado: {
+    veredicto: 'si' | 'quiza' | 'no';
+    motivo: string;
+    requisitosClave: string[];
+    importeMaximo: number | null;
+    porcentajeMaximo: number | null;
+    plazo: string;
+    presentacion: string;
+    documentacion: string[];
+    criterios: { criterio: string; puntos: number | null }[];
+    memoria: string;
+    carta: string;
+    avisos: string[];
+  };
+  uso: { entrada: number; salida: number; coste: number };
+  modelo: string;
+  recortada: boolean;
+  generada: string;
+  guardada: boolean;
+}
 /** La carpeta de una solicitud, para revisar. */
 export interface Solicitud {
   idioma: 'es' | 'ca';
@@ -460,11 +482,13 @@ export interface Solicitud {
 
 export const crm = {
   ayudasEntidad: () => pedir<{ items: AyudaEntidad[] }>('/ayudas-entidad'),
+  leerConIa: (id: string, producciones: string[], idioma?: 'es' | 'ca', rehacer = false) =>
+    pedir<LecturaIa>(`/ayudas-entidad/${encodeURIComponent(id)}/ia`, 'POST', { producciones, idioma, rehacer }),
   ayudaEntidad: (id: string) => pedir<AyudaEntidad>(`/ayudas-entidad/${encodeURIComponent(id)}`),
   solicitud: (id: string, producciones: string[], idioma?: 'es' | 'ca') =>
     pedir<Solicitud>(`/ayudas-entidad/${encodeURIComponent(id)}/solicitud?producciones=${producciones.map(encodeURIComponent).join(',')}${idioma ? `&idioma=${idioma}` : ''}`),
   panel: () => pedir<Panel>('/panel'),
-  ajustes: () => pedir<{ ajustes: AjustesCrm; envioConectado: boolean; cupoHoy: number; buzonConectado?: boolean }>('/ajustes'),
+  ajustes: () => pedir<{ ajustes: AjustesCrm; envioConectado: boolean; cupoHoy: number; buzonConectado?: boolean; iaConectada?: boolean }>('/ajustes'),
   guardarAjustes: (a: AjustesCrm) => pedir('/ajustes', 'PUT', a),
   catalogo: () => pedir<{ items: Espectaculo[] }>('/catalogo'),
   guardarEspectaculo: (e: Omit<Espectaculo, 'id'>, id?: string) => pedir<{ id: string }>(id ? `/catalogo/${id}` : '/catalogo', id ? 'PUT' : 'POST', e),
