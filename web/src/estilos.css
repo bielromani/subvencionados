@@ -5760,3 +5760,18 @@ kbd {
 .carpeta-solicitud h4 {
   margin: 16px 0 6px;
 }
+.lista-fechas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.lista-fechas li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+}
+.lista-fechas li:last-child {
+  border-bottom: 0;
+}

@@ -2,11 +2,13 @@ import { enviarMensaje, horaMadrid } from './crm/envio.js';
 import express, { type Request } from 'express';
 import { accion } from './accion.js';
 import type { AyudaParaSolicitar } from './rutasCrm.js';
+import { avisosDeHoy } from './crm/ayudasEntidad.js';
+import { emailSolicitudes } from './crm/avisoSolicitudes.js';
 import { emailAviso } from './avisos.js';
 import type { AlmacenCuentas, DatosLista } from './cuentas.js';
 import { type Enviar, escaparHtml } from './email.js';
 import { rutasCuenta, usuarioDeSesion } from './rutasCuenta.js';
-import { alertasCrm, type ContextoCrm, prepararParaCuenta, rutasCrm } from './rutasCrm.js';
+import { alertasCrm, type ContextoCrm, fechasDeSolicitudes, prepararParaCuenta, rutasCrm } from './rutasCrm.js';
 import { descargarCatalogoArsvia } from './crm/importar.js';
 import { noEncaja } from './crm/prospeccion.js';
 import { cubreTerritorio, type OportunidadGestion, oportunidadesGestion } from './gestionFestivales.js';
@@ -125,7 +127,7 @@ export interface OpcionesApp {
 }
 
 /** Lo que responde sin sesión en la web privada: entrar, la salud, las tareas programadas (con su secreto) y el calendario personal (con su enlace secreto). */
-const SIN_SESION = [/^\/cuenta(\/|$)/, /^\/salud$/, /^\/crm-envios$/, /^\/avisos$/, /^\/mi-calendario\.ics$/];
+const SIN_SESION = [/^\/cuenta(\/|$)/, /^\/salud$/, /^\/crm-envios$/, /^\/avisos$/, /^\/mi-calendario\.ics$/, /^\/solicitudes\.ics$/];
 
 /** "Palmas de Gran Canaria, Las" (INE) y "Las Palmas de Gran Canaria" son el mismo municipio. */
 export function mismoMunicipio(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -885,6 +887,26 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
       .filter(([, s]) => s.proxima && s.estado !== 'cerrado' && s.estado !== 'descartado')
       .map(([id, s]) => ({ id, fecha: s.proxima! }));
 
+  // Calendario de las subvenciones que interesan (empezar a preparar, abre, cierra), con el enlace secreto de la cuenta:
+  // se añade una vez a Google Calendar o al del móvil y se actualiza solo.
+  app.get('/api/solicitudes.ics', async (req, res) => {
+    const usuario = typeof req.query.token === 'string' && opciones.cuentas ? await opciones.cuentas.usuarioDeCalendario(req.query.token) : null;
+    if (!usuario || !crm) {
+      res.status(404).json({ error: 'Calendario no encontrado: copia de nuevo el enlace desde «Ayudas para pedir»' });
+      return;
+    }
+    const base = `${req.protocol}://${req.get('host')}`;
+    const QUE = { preparar: 'Preparar solicitud', abre: 'Abre', prevista: 'Se espera', cierra: 'Cierra' } as const;
+    const extra = (await fechasDeSolicitudes(crm, ctxCrm, usuario)).map((f) => ({
+      uid: `${f.tipo}-${f.ayuda.id}-${f.fecha}`,
+      fecha: f.fecha,
+      titulo: `${QUE[f.tipo]}: ${f.ayuda.titulo.slice(0, 90)}`,
+      descripcion: `${f.ayuda.organo}${f.estimada ? ' · Fecha estimada por los años anteriores' : ''}`,
+      url: `${base}/#/convocatoria/${encodeURIComponent(f.ayuda.id)}`,
+    }));
+    res.type('text/calendar; charset=utf-8').set('Content-Disposition', 'inline; filename="solicitudes.ics"').send(aICal([], base, new Date(), { nombre: 'Subvenciones para pedir', extra }));
+  });
+
   app.get('/api/mi-calendario.ics', async (req, res) => {
     const base = `${req.protocol}://${req.get('host')}`;
     let ics: string;
@@ -1085,6 +1107,20 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
     const base = `https://${req.get('host')}`;
     let enviados = 0;
     let sinNovedades = 0;
+    // Subvenciones que interesan: el día de empezar a preparar, el de abrir y 7 y 1 días antes de cerrar, un correo al
+    // email de la cuenta del CRM (el del remitente de las cartas).
+    let solicitudes = 0;
+    if (crm) {
+      for (const u of await crm.usuariosConCatalogo()) {
+        try {
+          const a = await crm.ajustes(u);
+          const correo = emailSolicitudes(avisosDeHoy(await fechasDeSolicitudes(crm, ctxCrm, u, hoy), hoy), base, hoy);
+          if (correo && a.email && (await enviar({ para: a.email, ...correo }))) solicitudes++;
+        } catch {
+          // Un fallo con una cuenta no para los avisos de las demás.
+        }
+      }
+    }
     for (const u of await cuentas.paraAvisar(dia)) {
       const desde = u.ultimoAviso ?? new Date(hoy.getTime() - (u.avisos === 'diario' ? 1 : 7) * 86_400_000).toISOString().slice(0, 10);
       const d = u.datos;
@@ -1113,7 +1149,7 @@ export function crearApp(repo: Repositorio, opciones: OpcionesApp = {}) {
       } else sinNovedades++;
       await cuentas.marcarAvisado(u.id, dia);
     }
-    res.json({ enviados, sinNovedades, catalogos, propuestas });
+    res.json({ enviados, sinNovedades, catalogos, propuestas, solicitudes });
   });
 
   // Portada: lo urgente. Sin perfil, con uno genérico de jazz, clásica y ópera en toda España.

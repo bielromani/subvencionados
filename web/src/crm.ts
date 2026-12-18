@@ -396,6 +396,8 @@ export interface Panel {
   ayudas: { convocatoria: Convocatoria; certeza: Certeza; espectaculos: EspectaculoBreve[] }[];
   licitaciones: { contrato: Contrato; espectaculos: EspectaculoBreve[] }[];
   catalogo: number;
+  /** Subvenciones que interesan con algo en las próximas dos semanas. */
+  solicitudes?: FechaSolicitud[];
 }
 
 export class ErrorCrm extends Error {
@@ -427,6 +429,8 @@ export interface AyudaEntidad {
   proxima: string | null;
   cuanto: { importeMaximo: number | null; porcentajeMaximo: number | null };
   urlBases: string | null;
+  /** Cuándo empezar a preparar, cuándo abre (o se espera) y cuándo cierra; solo si interesa. */
+  fechas: FechaSolicitud[];
   analisis: {
     veredicto: 'si' | 'quiza' | 'no';
     aFavor: string[];
@@ -434,6 +438,14 @@ export interface AyudaEntidad {
     descarte: string | null;
     producciones: { id: string; nombre: string; precio: number; cubre: number | null; recomendada: boolean; motivo: string }[];
   };
+}
+/** Una fecha del calendario de solicitudes. */
+export interface FechaSolicitud {
+  fecha: string;
+  tipo: 'preparar' | 'abre' | 'prevista' | 'cierra';
+  estimada: boolean;
+  yaTocaba?: boolean;
+  ayuda: { id: string; titulo: string; organo: string; veredicto: 'si' | 'quiza' | 'no' };
 }
 /** La carpeta de una solicitud, para revisar. */
 export interface Solicitud {

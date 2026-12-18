@@ -130,6 +130,24 @@ export function PanelTrabajo() {
         otras: [{ texto: 'Descartar', alPulsar: descartar(x.id, 'esta llamada') }],
       }),
     ),
+    ...(p.solicitudes ?? []).map(
+      (f, _i, _xs, t = f.ayuda.titulo.length > 90 ? `${f.ayuda.titulo.slice(0, 88).replace(/\s+\S*$/, '')}…` : f.ayuda.titulo): Tarea => ({
+        clave: `${f.tipo}-${f.ayuda.id}-${f.fecha}`,
+        tono: f.tipo === 'cierra' ? 'ambar' : 'azul',
+        sigla: '€',
+        titulo:
+          f.tipo === 'preparar'
+            ? `Empezar a preparar: ${t}`
+            : f.tipo === 'cierra'
+              ? `Cierra el plazo: ${t}`
+              : f.tipo === 'abre'
+                ? `Abre el plazo: ${t}`
+                : `Se espera la convocatoria: ${t}`,
+        detalle: `${f.ayuda.organo}${f.estimada ? ' · fecha estimada por los años anteriores' : ''}`,
+        cuando: f.tipo === 'preparar' && f.yaTocaba ? 'Ya' : relativo(f.fecha),
+        accion: { texto: 'Preparar', href: `#/convocatoria/${encodeURIComponent(f.ayuda.id)}` },
+      }),
+    ),
     ...(p.propuestas > 0
       ? [
           {

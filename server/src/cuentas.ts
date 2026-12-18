@@ -164,6 +164,12 @@ export class AlmacenCuentas {
     return f?.datos ?? null;
   }
 
+  /** La cuenta del enlace secreto de calendario (para los calendarios que no son de la lista). */
+  async usuarioDeCalendario(token: string): Promise<string | null> {
+    const [f] = await this.q<{ id: string }>('select id from usuarios where token_calendario = $1', [token]);
+    return f?.id ?? null;
+  }
+
   async nuevoCalendario(usuario: string): Promise<string> {
     const token = aleatorio();
     await this.q('update usuarios set token_calendario = $2 where id = $1', [usuario, token]);

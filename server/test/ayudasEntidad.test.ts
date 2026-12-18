@@ -75,3 +75,30 @@ describe('carpeta de la solicitud', () => {
     expect(prepararSolicitud(conv({ ccaa: ['Aragón'] }), accion(null, null), { sede: null, documentacion: [] }, catalogo, AJUSTES_POR_DEFECTO).carta).toContain('[importe]');
   });
 });
+
+describe('calendario y avisos de solicitudes', async () => {
+  const { fechasDe, avisosDeHoy } = await import('../src/crm/ayudasEntidad.js');
+  const { emailSolicitudes } = await import('../src/crm/avisoSolicitudes.js');
+  const ayuda = { id: 'bdns-1', titulo: 'Ayudas a la música', organo: 'ICEC', veredicto: 'si' as const };
+  const hoy = new Date('2027-01-15T08:00:00Z');
+  it('preparar un mes antes de que abra (o de la edición prevista); solo de hoy en adelante', () => {
+    const fs = fechasDe(ayuda, [{ tipo: 'prevista', fecha: '2027-03' }, { tipo: 'cierra', fecha: '2027-01-10' }], hoy);
+    expect(fs.map((f) => [f.tipo, f.fecha, f.estimada])).toEqual([
+      ['preparar', '2027-01-30', true],
+      ['prevista', '2027-03-01', true],
+    ]);
+    // Si ya tocaba empezar, sale hoy y no se vuelve a avisar.
+    const ya = fechasDe(ayuda, [{ tipo: 'abre', fecha: '2027-02-01' }], hoy);
+    expect(ya[0]).toMatchObject({ tipo: 'preparar', fecha: '2027-01-15', yaTocaba: true });
+    expect(avisosDeHoy(ya, hoy)).toEqual([]);
+  });
+  it('avisa el día de empezar, el de abrir y 7 y 1 días antes del cierre, por correo', () => {
+    const fs = fechasDe(ayuda, [{ tipo: 'abre', fecha: '2027-02-14' }, { tipo: 'cierra', fecha: '2027-01-22' }], hoy);
+    expect(avisosDeHoy(fs, hoy).map((f) => f.tipo)).toEqual(['preparar', 'cierra']);
+    const e = emailSolicitudes(avisosDeHoy(fs, hoy), 'https://x', hoy)!;
+    expect(e.texto).toContain('empezar a preparar');
+    expect(e.texto).toContain('se cierra en 7 días');
+    expect(e.html).toContain('https://x/#/convocatoria/bdns-1');
+    expect(emailSolicitudes([], 'https://x', hoy)).toBeNull();
+  });
+});

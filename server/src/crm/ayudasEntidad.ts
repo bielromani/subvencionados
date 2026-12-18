@@ -198,3 +198,57 @@ export function analizarAyuda(
   const importantes = dudas.filter((d) => !/^Importe pequeño|^No consta el importe/.test(d));
   return { veredicto: admitida === true && !importantes.length ? 'si' : 'quiza', aFavor, dudas, descarte: null, producciones: propuestas };
 }
+
+// ---------- Calendario de solicitudes ----------
+
+export type TipoFecha = 'preparar' | 'abre' | 'prevista' | 'cierra';
+
+export interface FechaSolicitud {
+  /** aaaa-mm-dd (las previstas, el día 1 de su mes). */
+  fecha: string;
+  tipo: TipoFecha;
+  /** Estimada por los años anteriores o por el texto del plazo, no publicada. */
+  estimada: boolean;
+  /** «Empezar a preparar» que ya tocaba: se muestra hoy, pero no se vuelve a avisar cada día. */
+  yaTocaba?: boolean;
+  ayuda: { id: string; titulo: string; organo: string; veredicto: Veredicto };
+}
+
+/** Días antes de que abra el plazo para empezar a preparar la solicitud. */
+export const DIAS_PREPARAR = 30;
+const masDias = (iso: string, dias: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Las fechas de una ayuda que interesa: cuándo empezar a prepararla (un mes antes de que abra), cuándo abre (o
+ * cuándo se espera la próxima edición) y cuándo cierra. Solo las de hoy en adelante.
+ */
+export function fechasDe(
+  ayuda: FechaSolicitud['ayuda'],
+  eventos: { tipo: 'abre' | 'cierra' | 'prevista'; fecha: string; aproximada?: boolean }[],
+  hoy = new Date(),
+): FechaSolicitud[] {
+  const dia = hoy.toISOString().slice(0, 10);
+  const fuera: FechaSolicitud[] = [];
+  for (const e of eventos) {
+    const fecha = e.tipo === 'prevista' ? `${e.fecha.slice(0, 7)}-01` : e.fecha;
+    const estimada = e.tipo === 'prevista' || !!e.aproximada;
+    fuera.push({ fecha, tipo: e.tipo, estimada, ayuda });
+    if (e.tipo !== 'cierra') {
+      // Si ya ha pasado el momento de empezar, se empieza hoy.
+      const preparar = masDias(fecha, -DIAS_PREPARAR);
+      fuera.push({ fecha: preparar < dia ? dia : preparar, tipo: 'preparar', estimada, ayuda, ...(preparar < dia && { yaTocaba: true }) });
+    }
+  }
+  return fuera.filter((f) => f.fecha >= dia).sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** Lo que hay que avisar hoy: empezar a preparar, que abre, o que cierra en 7 días (o mañana). */
+export function avisosDeHoy(fechas: FechaSolicitud[], hoy = new Date()): FechaSolicitud[] {
+  const dia = hoy.toISOString().slice(0, 10);
+  return fechas.filter(
+    (f) =>
+      (f.tipo === 'preparar' && f.fecha === dia && !f.yaTocaba) ||
+      ((f.tipo === 'abre' || f.tipo === 'prevista') && f.fecha === dia) ||
+      (f.tipo === 'cierra' && (f.fecha === masDias(dia, 7) || f.fecha === masDias(dia, 1))),
+  );
+}

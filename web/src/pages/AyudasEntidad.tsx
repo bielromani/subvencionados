@@ -2,11 +2,12 @@
 // con el motivo), las producciones que se proponen y la carpeta de la solicitud preparada para revisar (también desde
 // la ficha de cada convocatoria).
 import { useEffect, useState } from 'react';
-import { type AyudaEntidad, crm, type Solicitud } from '../crm';
+import { Suscribir } from '../components/Suscribir';
+import { type AyudaEntidad, crm, type FechaSolicitud, type Solicitud } from '../crm';
 import { enlace } from '../ruta';
 import { useCuenta } from '../sincronizar';
 
-type Filtro = 'abiertas' | 'proximas' | 'descartadas';
+type Filtro = 'abiertas' | 'proximas' | 'calendario' | 'descartadas';
 const euros = (n: number) => `${Math.round(n).toLocaleString('es-ES')} €`;
 const VEREDICTO = { si: ['Sí', 'tono-verde'], quiza: ['Quizá', 'tono-ambar'], no: ['No', 'tono-gris'] } as const;
 const abierta = (a: AyudaEntidad) => a.plazo.estado === 'abierta' || a.plazo.estado === 'proxima';
@@ -255,6 +256,49 @@ export function AnalisisEnFicha({ id }: { id: string }) {
   );
 }
 
+const QUE: Record<FechaSolicitud['tipo'], string> = { preparar: 'Empezar a preparar', abre: 'Abre el plazo', prevista: 'Se espera la convocatoria', cierra: 'Cierra el plazo' };
+
+/** Calendario de solicitudes: por meses, cuándo preparar, cuándo abre y cuándo cierra cada ayuda que interesa. */
+function Calendario({ items, token }: { items: AyudaEntidad[]; token: string | undefined }) {
+  const fechas = items.flatMap((a) => a.fechas).sort((x, y) => x.fecha.localeCompare(y.fecha));
+  const meses = new Map<string, FechaSolicitud[]>();
+  for (const f of fechas) meses.set(f.fecha.slice(0, 7), [...(meses.get(f.fecha.slice(0, 7)) ?? []), f]);
+  return (
+    <div className="calendario-solicitudes">
+      <p className="ayuda">
+        Para cada ayuda que interesa: cuándo empezar a preparar la solicitud (un mes antes de que abra), cuándo abre y cuándo cierra. Las fechas marcadas como «estimada» salen de los años
+        anteriores. Los días clave también salen en «Para hoy» y llegan por correo.
+      </p>
+      {token && (
+        <Suscribir
+          ruta={`/api/solicitudes.ics?token=${encodeURIComponent(token)}`}
+          nota="Añádelo una vez a Google Calendar o al calendario del móvil y se actualiza solo con las ayudas que la app vaya encontrando."
+        />
+      )}
+      {!fechas.length && <p className="vacio-suave">No hay fechas próximas de ayudas que interesen.</p>}
+      {[...meses].map(([m, fs]) => (
+        <section key={m} className="bloque">
+          <h3>{mes(m)}</h3>
+          <ul className="lista-fechas">
+            {fs.map((f) => (
+              <li key={`${f.tipo}-${f.ayuda.id}-${f.fecha}`}>
+                <span className={`sigla ${f.tipo === 'cierra' ? 'tono-ambar' : f.tipo === 'preparar' ? 'tono-azul' : 'tono-verde'}`}>{f.tipo === 'preparar' && f.yaTocaba ? 'Ya' : f.fecha.slice(8, 10)}</span>
+                <span>
+                  <strong>{QUE[f.tipo]}</strong>
+                  {f.estimada && <span className="ayuda"> · estimada</span>}
+                  <br />
+                  <a href={enlace('convocatoria', f.ayuda.id)}>{f.ayuda.titulo}</a>
+                  <span className="ayuda"> · {f.ayuda.organo}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function AyudasEntidad() {
   const usuario = useCuenta().cuenta?.usuario;
   const [items, setItems] = useState<AyudaEntidad[] | null>(null);
@@ -270,6 +314,7 @@ export function AyudasEntidad() {
   const grupos: Record<Filtro, AyudaEntidad[]> = {
     abiertas: sirven.filter(abierta),
     proximas: sirven.filter((a) => !abierta(a)),
+    calendario: [],
     descartadas: items.filter((a) => a.analisis.veredicto === 'no'),
   };
   const visibles = grupos[filtro];
@@ -295,6 +340,7 @@ export function AyudasEntidad() {
           [
             ['abiertas', `Abiertas ahora (${grupos.abiertas.length})`],
             ['proximas', `Para la próxima edición (${grupos.proximas.length})`],
+            ['calendario', 'Calendario'],
             ['descartadas', `Descartadas (${grupos.descartadas.length})`],
           ] as [Filtro, string][]
         ).map(([v, n]) => (
@@ -303,7 +349,8 @@ export function AyudasEntidad() {
           </button>
         ))}
       </div>
-      {!visibles.length && (
+      {filtro === 'calendario' && <Calendario items={sirven} token={usuario.tokenCalendario} />}
+      {filtro !== 'calendario' && !visibles.length && (
         <p className="vacio-suave">
           {filtro === 'abiertas'
             ? 'Ahora mismo no hay ninguna abierta que sirva. Mira «Para la próxima edición»: muchas se repiten cada año y se pueden preparar con tiempo.'

@@ -3,7 +3,8 @@
 
 import { prepararSolicitud } from './crm/solicitud.js';
 import type { Accion } from './accion.js';
-import { analizarAyuda, ARSVIA, type TextosAyuda } from './crm/ayudasEntidad.js';
+import { analizarAyuda, ARSVIA, type FechaSolicitud, fechasDe, type TextosAyuda } from './crm/ayudasEntidad.js';
+import { eventosDe } from './calendario.js';
 import { randomUUID } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import type { ContratoVista } from './contratos/vista.js';
@@ -193,6 +194,36 @@ export async function prepararParaCuenta(crm: AlmacenCrm, ctx: ContextoCrm, u: s
   }
   await crm.guardarPropuestas(u, nuevas);
   return nuevas.length;
+}
+
+/** Una ayuda analizada para la entidad, con sus fechas (preparar, abre, cierra) si interesa. */
+export function vistaDeAyuda(x: AyudaParaSolicitar, catalogo: Espectaculo[], hoy = new Date()) {
+  const cv = x.convocatoria;
+  const analisis = analizarAyuda(cv, x.accion, x.textos, catalogo, ARSVIA);
+  return {
+    id: cv.id,
+    codigoBdns: cv.codigoBdns,
+    titulo: cv.titulo,
+    organo: cv.organoNiveles.slice(1).join(' · ') || cv.organo,
+    ambito: cv.ambitoNacional ? 'Toda España' : (cv.provincias.length ? cv.provincias : cv.ccaa).join(', ') || 'No consta',
+    presupuesto: cv.presupuesto,
+    plazo: x.accion.plazo,
+    /** Próxima edición prevista (aaaa-mm), si se repite cada año. Estimación, no dato oficial. */
+    proxima: cv.serie?.proximaPrevista ?? null,
+    cuanto: x.accion.cuanto,
+    urlBases: cv.urlBases,
+    analisis,
+    fechas:
+      analisis.veredicto === 'no'
+        ? []
+        : fechasDe({ id: cv.id, titulo: cv.titulo, organo: cv.organoNiveles.slice(1).join(' · ') || cv.organo, veredicto: analisis.veredicto }, eventosDe(cv, hoy), hoy),
+  };
+}
+
+/** Las fechas de todas las ayudas que interesan a una cuenta, de hoy en adelante (calendario, «Para hoy», avisos). */
+export async function fechasDeSolicitudes(crm: AlmacenCrm, ctx: ContextoCrm, u: string, hoy = new Date()): Promise<FechaSolicitud[]> {
+  const catalogo = await crm.espectaculos(u);
+  return (ctx.ayudasParaSolicitar?.() ?? []).flatMap((x) => vistaDeAyuda(x, catalogo, hoy).fechas).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
 export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null, ctx: ContextoCrm, enviar: Enviar | null) {
@@ -688,21 +719,7 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
     }),
   );
   function vistaAyuda(x: AyudaParaSolicitar, catalogo: Espectaculo[]) {
-        const cv = x.convocatoria;
-        return {
-          id: cv.id,
-          codigoBdns: cv.codigoBdns,
-          titulo: cv.titulo,
-          organo: cv.organoNiveles.slice(1).join(' · ') || cv.organo,
-          ambito: cv.ambitoNacional ? 'Toda España' : (cv.provincias.length ? cv.provincias : cv.ccaa).join(', ') || 'No consta',
-          presupuesto: cv.presupuesto,
-          plazo: x.accion.plazo,
-          /** Próxima edición prevista (aaaa-mm), si se repite cada año. Estimación, no dato oficial. */
-          proxima: cv.serie?.proximaPrevista ?? null,
-          cuanto: x.accion.cuanto,
-          urlBases: cv.urlBases,
-          analisis: analizarAyuda(cv, x.accion, x.textos, catalogo, ARSVIA),
-        };
+        return vistaDeAyuda(x, catalogo);
   }
   /** La carpeta de la solicitud de una ayuda: carta, memoria, presupuesto y cómo presentarla (para revisar). */
   r.get(
@@ -900,6 +917,8 @@ export function rutasCrm(cuentas: AlmacenCuentas | null, crm: AlmacenCrm | null,
         ayudas,
         licitaciones,
         catalogo: catalogo.length,
+        // Subvenciones que interesan con algo en las próximas dos semanas: empezar a preparar, abre o cierra.
+        solicitudes: (await fechasDeSolicitudes(c, ctx, u.id)).filter((f) => f.fecha <= new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)),
       };
     }),
   );
