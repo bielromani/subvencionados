@@ -309,7 +309,13 @@ export function Propuestas({ meta }: { meta: Meta }) {
     setAviso(null);
     try {
       const r = await crm.prepararPropuestas(cuantas, '', campana || undefined);
-      setAviso(r.nuevas ? `${r.nuevas} propuestas nuevas preparadas.` : 'No hay más sitios que encajen con estos filtros (o ya están en seguimiento o descartados).');
+      setAviso(
+        r.nuevas
+          ? `${r.nuevas} propuestas nuevas preparadas.`
+          : campana
+            ? 'No queda ningún ayuntamiento nuevo en el territorio de esta campaña: a todos los que tienen correo ya les habéis escrito (están en seguimiento) o los habéis descartado. Amplía el territorio de la campaña (más provincias o la comunidad entera) en Cartas y firma › Campañas.'
+            : 'No hay más sitios que encajen con estos filtros (o ya están en seguimiento o descartados).',
+      );
       await cargar();
     } catch (e) {
       setAviso((e as Error).message);

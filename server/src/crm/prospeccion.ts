@@ -232,8 +232,12 @@ export function prepararPropuestas(
     const gestion = f.gestionDe(p.id);
     const senalesGestion = gestion?.senales.filter((s) => s.tipo !== 'ayuda_festivales').map((s) => s.texto) ?? [];
     if (senalesGestion.length) puntos += 2;
-    // Hace falta una razón concreta: historial del estilo, una ayuda o una licitación.
-    if (!conciertos && !suyas.length && !licitaciones.length) continue;
+    // Hace falta una razón concreta: historial del estilo, una ayuda o una licitación. En una campaña el territorio
+    // ya lo ha elegido el usuario: entran también los demás ayuntamientos de la zona, detrás de los que tienen motivo.
+    if (!conciertos && !suyas.length && !licitaciones.length) {
+      if (!campana) continue;
+      motivos.push('Está en el territorio de la campaña (sin contratos de estos estilos registrados)');
+    }
     // Capacidad de pago: tamaño del municipio y lo que ya paga por concierto.
     const poblacion = c?.poblacion ?? null;
     if (poblacion != null && poblacion < 1000 && !licitaciones.length) continue;

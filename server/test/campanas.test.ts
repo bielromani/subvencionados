@@ -43,6 +43,16 @@ describe('campañas', () => {
     const xs = prepararPropuestas(sitios, catalogo, { ...ajustes, campanas: [fidelio] }, new Set(), { limite: 10, campana: fidelio, hoy: new Date('2026-11-24') });
     expect(xs.map((x) => x.ref)).toEqual(['zaragoza']);
   });
+  it('en una campaña entran también los ayuntamientos de la zona sin historial, detrás de los que lo tienen', () => {
+    const sinHistorial = { ...(prog('caspe', 'Aragón', 'Zaragoza') as object), estilos: {} } as never;
+    const fuente = fuentes([sinHistorial, prog('zaragoza', 'Aragón', 'Zaragoza')]);
+    const aragon: Campana = { ...campana, id: 'c3', ccaa: ['Aragón'] };
+    const xs = prepararPropuestas(fuente, catalogo, { ...ajustes, campanas: [aragon] }, new Set(), { limite: 10, campana: aragon, hoy: new Date('2026-11-24') });
+    expect(xs.map((x) => x.ref)).toEqual(['zaragoza', 'caspe']);
+    expect(xs[1]!.motivos[0]).toContain('territorio de la campaña');
+    // Sin campaña, el que no tiene motivo no entra.
+    expect(prepararPropuestas(fuente, catalogo, ajustes, new Set(), { limite: 10, hoy: new Date('2026-11-24') }).map((x) => x.ref)).toEqual(['zaragoza']);
+  });
 });
 
 describe('dossier de un correo, siempre uno', () => {

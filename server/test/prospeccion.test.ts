@@ -63,6 +63,6 @@ describe.skipIf(!url)('visto bueno a una propuesta', () => {
     expect(await crm.contarPropuestas(u)).toBe(0);
     expect((await crm.refsBloqueadas(u)).has('a')).toBe(true);
     await crm.registrarEnvio(u, r.mensaje.id);
-    expect((await crm.bandeja(u, new Date('2027-01-01'))).map((m) => m.paso)).toEqual([2]);
+    expect((await crm.bandeja(u, new Date(Date.now() + 20 * 86_400_000))).map((m) => m.paso)).toEqual([2]);
   });
 });
