@@ -1,21 +1,21 @@
 # Informe del nicho: subvenciones públicas para música en España
 
-Generado el 2026-12-29 con `npm run informe` a partir de `datos/bdns/`. Fuente: Base de
+Generado el 2026-12-30 con `npm run informe` a partir de `datos/bdns/`. Fuente: Base de
 Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por reglas (ver
 `server/src/clasificacion/musica.ts`); la precisión medida está en `docs/evaluacion-clasificador.md`.
 
 ## Resumen
 
-- Periodo cubierto: 2014-01-15 a 2026-12-28.
-- Convocatorias de música: **16.883**; compatibles con jazz, clásica u ópera: **12.189**
-  (2.611 concursos y 9.578 concesiones directas o nominativas).
-- Importe concedido registrado en las compatibles: **887.875.176 €**
-  (526.244.460 € en concursos y 361.630.716 € en concesiones directas). Concesiones registradas desde 2022-01-01: la BDNS solo publica las de los últimos cuatro años.
-- Sin contar formación (escuelas de música, conservatorios, becas), que no es para el promotor: 10.293 convocatorias y 660.443.548 € concedidos.
-- Mencionan expresamente el estilo: jazz 439, clásica 3.348, ópera y lírica 439. El resto son ayudas de música en general.
+- Periodo cubierto: 2014-01-15 a 2026-12-29.
+- Convocatorias de música: **16.896**; compatibles con jazz, clásica u ópera: **12.201**
+  (2.611 concursos y 9.590 concesiones directas o nominativas).
+- Importe concedido registrado en las compatibles: **888.028.696 €**
+  (526.244.960 € en concursos y 361.783.736 € en concesiones directas). Concesiones registradas desde 2022-01-01: la BDNS solo publica las de los últimos cuatro años.
+- Sin contar formación (escuelas de música, conservatorios, becas), que no es para el promotor: 10.305 convocatorias y 660.596.568 € concedidos.
+- Mencionan expresamente el estilo: jazz 439, clásica 3.356, ópera y lírica 439. El resto son ayudas de música en general.
 - Concursos con el plazo abierto hoy: **6**; por abrir: **14**.
-- Convocatorias que se repiten año tras año (series): 1.948; previstas en los próximos 3 meses según su
-  historial (estimación): 345.
+- Convocatorias que se repiten año tras año (series): 1.952; previstas en los próximos 3 meses según su
+  historial (estimación): 347.
 - Concursos generales de cultura (desde 2023) en los que un concierto puede encajar: 1.372.
 
 ## Por año (compatibles con jazz, clásica u ópera)
@@ -34,7 +34,7 @@ Datos Nacional de Subvenciones (BDNS). Las convocatorias se clasifican por regla
 | 2023 | 1.337 | 308 | 1.029 | 194.535.516 € | 164.137.166 € |
 | 2024 | 1.405 | 329 | 1.076 | 219.492.455 € | 191.026.791 € |
 | 2025 | 1.469 | 316 | 1.153 | 258.694.941 € | 216.539.310 € |
-| 2026 (en curso) | 1.443 | 315 | 1.128 | 213.675.806 € | 106.056.563 € |
+| 2026 (en curso) | 1.455 | 315 | 1.140 | 213.839.126 € | 106.210.082 € |
 
 El concedido de los años recientes crece con el tiempo: las concesiones se registran meses después de la convocatoria.
 
@@ -42,8 +42,8 @@ El concedido de los años recientes crece con el tiempo: las concesiones se regi
 
 | Actividad | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| Sin especificar | 7.852 | 714 | 369.844.652 € |
-| Formación (escuelas, conservatorios, becas) | 1.896 | 1.034 | 227.431.628 € |
+| Sin especificar | 7.864 | 714 | 369.997.672 € |
+| Formación (escuelas, conservatorios, becas) | 1.896 | 1.034 | 227.432.128 € |
 | Festivales, ciclos y programación | 1.806 | 592 | 203.443.559 € |
 | Producción y creación | 617 | 525 | 144.121.982 € |
 | Internacionalización | 505 | 220 | 64.589.039 € |
@@ -59,23 +59,23 @@ importes altos pero no es una oportunidad para el promotor.
 
 | Ámbito | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| Cataluña | 2.673 | 527 | 292.181.551 € |
+| Cataluña | 2.675 | 527 | 292.188.551 € |
 | Comunitat Valenciana | 2.356 | 492 | 155.888.563 € |
-| Canarias | 940 | 85 | 79.541.436 € |
-| Andalucía | 848 | 125 | 35.672.003 € |
-| Galicia | 782 | 210 | 32.859.485 € |
+| Canarias | 941 | 85 | 79.661.436 € |
+| Andalucía | 849 | 125 | 35.696.523 € |
+| Galicia | 787 | 210 | 32.859.485 € |
 | Castilla-La Mancha | 572 | 67 | 9.851.195 € |
 | Castilla y León | 570 | 111 | 9.449.100 € |
 | País Vasco | 540 | 133 | 35.700.632 € |
 | Aragón | 468 | 124 | 7.836.711 € |
 | Sin restricción territorial | 385 | 128 | 94.535.855 € |
-| Región de Murcia | 363 | 39 | 17.083.345 € |
+| Región de Murcia | 363 | 39 | 17.083.845 € |
 | Illes Balears | 326 | 97 | 18.960.084 € |
-| Principado de Asturias | 296 | 78 | 30.259.590 € |
+| Principado de Asturias | 298 | 78 | 30.259.590 € |
 | Extremadura | 291 | 74 | 15.949.244 € |
 | Comunidad de Madrid | 264 | 109 | 21.065.822 € |
 | Comunidad Foral de Navarra | 243 | 118 | 26.615.853 € |
-| La Rioja | 131 | 23 | 1.386.197 € |
+| La Rioja | 132 | 23 | 1.387.697 € |
 | Cantabria | 126 | 59 | 1.915.318 € |
 | Ceuta | 45 | 12 | 354.792 € |
 | Melilla | 13 | 4 | 768.400 € |
@@ -84,7 +84,7 @@ importes altos pero no es una oportunidad para el promotor.
 
 | Administración | Convocatorias | Concursos | Concedido registrado |
 |---|---:|---:|---:|
-| local | 10.201 | 1.766 | 296.669.223 € |
+| local | 10.213 | 1.766 | 296.822.743 € |
 | autonomica | 1.704 | 755 | 499.501.873 € |
 | estatal | 200 | 36 | 91.373.440 € |
 | otra | 84 | 54 | 330.639 € |
@@ -140,7 +140,7 @@ Un concurso puede admitir varios tipos de beneficiario.
 | AYUNTAMIENTO DE BILBAO | BILBAO | 82 | 2017-2026 | 16.557.257 € |
 | CONSEJERÍA DE CULTURA Y DEPORTE | ANDALUCÍA | 18 | 2021-2026 | 14.799.875 € |
 | DIPUTACIÓN PROVINCIAL DE TARRAGONA | DIPUTACIÓN PROV. DE TARRAGONA | 93 | 2016-2026 | 14.595.216 € |
-| CABILDO INSULAR DE TENERIFE | CABILDO INSULAR DE TENERIFE | 72 | 2016-2026 | 13.359.509 € |
+| CABILDO INSULAR DE TENERIFE | CABILDO INSULAR DE TENERIFE | 73 | 2016-2026 | 13.479.509 € |
 | DIPUTACIÓN PROVINCIAL DE ALACANT/ALICANTE | DIPUTACIÓN PROV. DE ALICANTE | 98 | 2016-2026 | 12.785.901 € |
 | SECRETARÍA GENERAL DE CULTURA | EXTREMADURA | 75 | 2020-2026 | 11.878.296 € |
 | ÁREA DE GOBIERNO DE CULTURA, TURISMO Y DEPORTE | MADRID | 4 | 2021-2025 | 9.507.976 € |
